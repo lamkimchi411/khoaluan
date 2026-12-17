@@ -4682,3 +4682,7 @@ main:not(.public-main) .crawl-settings { background: #e9f4eb; border-color: #c3e
   .overview-analysis .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .report-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+
+.sla-report-heading { cursor: pointer; align-items: center; }
+.sla-toggle { color: var(--brand-emerald); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.sla-report.is-collapsed > :not(.sla-report-heading) { display: none; }
