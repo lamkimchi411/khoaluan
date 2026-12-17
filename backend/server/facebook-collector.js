@@ -4,6 +4,23 @@ export function validateFacebookPageId(value) {
   return value === '' || (typeof value === 'string' && pageIdPattern.test(value));
 }
 
+async function readFacebookPostViews(postId, version, accessToken) {
+  try {
+    const url = new URL(`https://graph.facebook.com/${version}/${postId}/insights`);
+    url.searchParams.set('metric', 'post_media_view');
+    url.searchParams.set('period', 'lifetime');
+    url.searchParams.set('access_token', accessToken);
+    const response = await fetch(url);
+    const payload = await response.json();
+    if (!response.ok) return null;
+    const metric = (payload.data || []).find(item => item.name === 'post_media_view');
+    const value = metric?.values?.[0]?.value;
+    return typeof value === 'number' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createFacebookCollector(db, { registerRun, env = process.env, now = () => Date.now() } = {}) {
   let active = false;
   return {
@@ -26,16 +43,16 @@ export function createFacebookCollector(db, { registerRun, env = process.env, no
         const response = await fetch(url);
         const payload = await response.json();
         if (!response.ok) throw Error(payload?.error?.message || 'Meta Graph API không thể đọc Facebook Page.');
-        const posts = (payload.data || []).map(post => ({
+        const posts = await Promise.all((payload.data || []).map(async post => ({
           video_id: `facebook:${post.id}`, platform: 'facebook', caption: post.message || '', author: brand.name,
-          author_nickname: brand.name, views: null, likes: post.reactions?.summary?.total_count ?? null,
+          author_nickname: brand.name, views: await readFacebookPostViews(post.id, version, env.FACEBOOK_PAGE_ACCESS_TOKEN), likes: post.reactions?.summary?.total_count ?? null,
           shares: post.shares?.count ?? null, saves: null, comment_count: post.comments?.summary?.total_count ?? post.comments?.data?.length ?? 0,
           video_url: post.permalink_url || `https://www.facebook.com/${post.id}`, published_at: post.created_time || null,
           collection_method: 'meta_graph_api', comments: (post.comments?.data || []).map(comment => ({
             id: String(comment.id), text: comment.message || '', author: comment.from?.name || '', author_nickname: comment.from?.name || '',
             like_count: comment.like_count ?? 0, published_at: comment.created_time || null
           }))
-        }));
+        })));
         const apiBase = env.BACKEND_URL || `http://127.0.0.1:${env.PORT || 3001}`;
         const ingest = await fetch(`${apiBase}/api/ingest`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(env.INGEST_TOKEN ? { Authorization: `Bearer ${env.INGEST_TOKEN}` } : {}) }, body: JSON.stringify({ brand_id: brand.id, job_id: jobId, posts }) });
         const result = await ingest.json();
