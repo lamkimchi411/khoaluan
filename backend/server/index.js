@@ -434,6 +434,17 @@ app.get("/api/dashboard", async (req, res) => {
   const source = req.query.source === 'demo' ? 'demo' : 'live';
   const platform = ['facebook', 'tiktok'].includes(req.query.platform) ? req.query.platform : null;
   const platformClause = source === 'demo' || !platform ? '' : " AND COALESCE(platform,'tiktok')=?";
+  if (req.query.scan === 'latest' && platform && source === 'live') {
+    const [scan] = await all(`SELECT j.* FROM jobs j LEFT JOIN crawl_data_runs r ON r.job_id=j.id
+      WHERE j.brand_id=? AND j.finished_at IS NOT NULL AND j.status<>'failed' AND r.deleted_at IS NULL
+      AND (CASE WHEN CAST(j.report AS TEXT) LIKE '%facebook_page%' THEN 'facebook' ELSE 'tiktok' END)=?
+      ORDER BY j.finished_at DESC,j.id DESC LIMIT 1`, id, platform);
+    const posts = scan ? await all(`SELECT p.* FROM posts p JOIN crawl_post_sources s ON s.post_id=p.id
+      WHERE s.job_id=? AND p.brand_id=? AND p.source='live' AND COALESCE(p.platform,'tiktok')=? ORDER BY p.created_at DESC`, scan.id,id,platform) : [];
+    const alerts = scan ? await all('SELECT * FROM alerts WHERE brand_id=? AND created_at>=? AND created_at<=? ORDER BY created_at DESC', id,scan.created_at,scan.finished_at) : [];
+    const active = await all("SELECT * FROM jobs WHERE brand_id=? AND status IN ('queued','running') ORDER BY id DESC", id);
+    return res.json({source,platform,posts,alerts,comments:[],jobs:scan ? [...active,scan] : active});
+  }
   res.json({
     source,
     platform,
