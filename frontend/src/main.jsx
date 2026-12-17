@@ -305,7 +305,7 @@ function App({ user, initialTab = 'home', onLogout }) {
     <div className="app-shell">
       {tab !== "home" && (
       <aside className="sidebar">
-        <a className="logo" href="#" onClick={() => navigate("home")}>
+        <a className="logo" href="/" onClick={(event) => { event.preventDefault(); navigate("home"); }}>
           <BrandLogo />
         </a>
         <div className="nav-label">WORKSPACE</div>
@@ -346,7 +346,7 @@ function App({ user, initialTab = 'home', onLogout }) {
         <header className={tab === "home" ? "home-nav" : "topbar"}>
           {tab === "home" ? (
             <>
-              <a className="home-brand" href="#" onClick={() => navigate("home")}>
+              <a className="home-brand" href="/" onClick={(event) => { event.preventDefault(); navigate("home"); }}>
                 <BrandLogo />
               </a>
               <div className="home-nav-links"><a href="#giai-phap">Giải pháp</a><a href="#quy-trinh">Khám phá</a><a href="#tinh-nang">Tính năng</a></div>
