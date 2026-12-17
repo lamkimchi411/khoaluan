@@ -184,7 +184,7 @@ function App({ user, initialTab = 'home', onLogout }) {
       setBrands(b);
       const posts = source === 'demo' ? d.posts : d.posts.filter(p => (p.platform || 'tiktok') === (source === 'facebook' ? 'facebook' : 'tiktok'));
       const postIds = new Set(posts.map(p => String(p.id)));
-      setData({...d, posts, comments:d.comments.filter(c => postIds.has(String(c.post_id)))});
+      setData({...d, posts, comments:d.comments.filter(c => postIds.has(String(c.post_id))), jobs:d.jobs.filter(job => jobMatchesSource(job, source))});
       setHealth(h);
       setLoaded(true);
     } catch (e) {
@@ -1401,6 +1401,12 @@ function ChannelsPanel({ current, busy, save }) {
   );
 }
 const stopLabels={post_limit:'Đạt giới hạn bài/lượt',comment_limit:'Đạt giới hạn bình luận',scroll_limit:'Đạt giới hạn cuộn',no_new_results:'Không tải thêm kết quả',end_of_search_response:'TikTok báo hết trang tìm kiếm',end_of_public_comments:'TikTok báo hết trang bình luận công khai',no_more_loaded:'Không tải thêm bình luận',comments_unavailable:'Không tải được bình luận',page_error:'Lỗi trang',access_required:'Cần đăng nhập/xác minh',not_loaded:'Chưa tải'};
+function jobMatchesSource(job, source) {
+  let report;
+  try { report = JSON.parse(job.report || ''); } catch {}
+  const facebook = report?.mode === 'facebook_page' || /Facebook Page/i.test(job.message || '');
+  return source === 'facebook' ? facebook : !facebook;
+}
 function JobReport({job}){let r;try{r=JSON.parse(job.report);}catch{}if(!r)return null;const facebook=r.mode==='facebook_page';return <div className="job-report"><p><b>{facebook?'Facebook Page':r.mode==='keywords'?'Tìm theo từ khóa':'URL tùy chọn'}{!facebook&&`: ${(r.search?.map(s=>s.keyword) || r.keywords)?.join(', ')}`}</b><br/>{r.discovered} bài phát hiện · {r.saved_posts} bài lưu · {r.saved_comments} bình luận tải · {r.posts_with_comments} bài có bình luận</p>{!facebook&&<p>Giới hạn: {r.limits?.posts} bài/lượt, {r.limits?.comments_per_post} bình luận/bài. “Hoàn tất lượt” không có nghĩa là đã lấy toàn bộ TikTok.</p>}<details><summary>Phạm vi dữ liệu từng bài</summary>{r.comment_coverage?.map(c=><p key={c.video_id}>#{c.video_id}: {c.collected}/{c.reported_total??'không rõ'} bình luận · {stopLabels[c.stop_reason]||c.stop_reason}</p>)}</details></div>}
 function CrawlHistory({brandId,revision,refresh,notify,readOnly=false}) {
   const [checked,setChecked]=useState([]);
