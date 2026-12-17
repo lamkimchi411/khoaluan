@@ -645,6 +645,15 @@ main {
   margin: 10px 0 13px;
 }
 
+.metrics-grid .metric-card small,
+.metrics-grid .metric-card b {
+  display: block;
+}
+
+.metrics-grid .metric-card small {
+  margin-bottom: 8px;
+}
+
 .metric-footer {
   display: flex;
   align-items: center;
@@ -4526,6 +4535,21 @@ main:not(.public-main) .sentiment-tabs button.selected { color: var(--brand-emer
 main:not(.public-main) :is(.legend-dot.green,.legend-dot.positive) { background: #159561; }
 main:not(.public-main) .post-thumb { background: #dff3e6; color: var(--brand-emerald); }
 main:not(.public-main) .metric-card::after { background: #e9f4eb; }
+
+/* Keep metric labels, values, and supporting text from running together. */
+.metrics-grid .metric-card > small,
+.metrics-grid .metric-card > b,
+.metrics-grid .metric-card > span {
+  display: block;
+}
+
+.metrics-grid .metric-card > b {
+  margin-top: 8px;
+}
+
+.metrics-grid .metric-card > span {
+  margin-top: 6px;
+}
 main:not(.public-main) th { background: #f0f7f2; color: #60806b; }
 main:not(.public-main) td { border-color: #e4eee7; }
 main:not(.public-main) :is(input,select,textarea) { accent-color: var(--brand-emerald-bright); border-color: #cfe2d5; }
