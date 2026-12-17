@@ -398,6 +398,35 @@ main {
   border-radius: 50%;
 }
 
+.admin-inbox-popover {
+  position: absolute;
+  z-index: 20;
+  top: 58px;
+  right: 48px;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(620px, calc(100vh - 90px));
+  overflow: auto;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #d7e8dc;
+  border-radius: 16px;
+  box-shadow: 0 18px 44px rgba(4, 72, 47, .16);
+}
+
+.admin-inbox-popover h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.admin-inbox-popover .card-heading p {
+  margin: 4px 0 0;
+}
+
+.admin-inbox-popover .employee-ticket {
+  margin-top: 12px;
+  padding: 13px;
+}
+
 .avatar.small {
   width: 29px;
   height: 29px;

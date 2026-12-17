@@ -161,6 +161,8 @@ function App({ user, initialTab = 'home', onLogout }) {
     [sentiment, setSentiment] = useState("all"),
     [modal, setModal] = useState(null),
     [toast, setToast] = useState(""),
+    [approvalInboxOpen, setApprovalInboxOpen] = useState(false),
+    [pendingApprovals, setPendingApprovals] = useState(0),
     [busy, setBusy] = useState(false),
     [loaded, setLoaded] = useState(false),
     [staff, setStaff] = useState([]),
@@ -380,18 +382,18 @@ function App({ user, initialTab = 'home', onLogout }) {
             <button
               aria-label="Mở cảnh báo"
               className="icon-button"
-              onClick={() => navigate("alerts")}
+              onClick={() => setApprovalInboxOpen(open => !open)}
             >
               <Bell size={19} />
-              {activeAlerts.length > 0 && <span className="notification-dot" />}
+              {(activeAlerts.length > 0 || pendingApprovals > 0) && <span className="notification-dot" />}
             </button>
+            {user?.role === 'admin' && <AdminInbox api={api} open={approvalInboxOpen} onCountChange={setPendingApprovals} onOpen={item=>{setApprovalInboxOpen(false);setBrandId(Number(item.brand_id));navigate('alerts');}}/>}
             <div className="avatar small">AD</div>
           </div>
             </>
           )}
         </header>
         <div className={tab === "home" ? "page home-page" : `page admin-${tab}`}>
-          {user?.role==='admin' && tab==='alerts' && <AdminInbox api={api} onOpen={item=>{setBrandId(Number(item.brand_id));navigate('alerts');}}/>}
           <div className="page-heading">
             <div>
               <div className="eyebrow">HỆ THỐNG LẮNG NGHE MẠNG XÃ HỘI</div>
