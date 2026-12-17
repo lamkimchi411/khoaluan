@@ -634,7 +634,7 @@ function App({ user, initialTab = 'home', onLogout }) {
               )}
               {tab === "overview" && (
                 <>
-                  <div className="metrics">
+                  <div className={`metrics${source === 'facebook' ? ' metrics-facebook' : ''}`}>
                     {[
                       [
                         MessageCircle,

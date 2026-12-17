@@ -593,6 +593,10 @@ main {
   margin-bottom: 22px;
 }
 
+.metrics.metrics-facebook {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .metric-card {
   padding: 17px 19px 15px;
   border: 1px solid #e3e9e2;
