@@ -1442,8 +1442,12 @@ function CrawlHistory({brandId,revision,refresh,notify,readOnly=false}) {
     setDeleting(true);
     const ids=selection.jobs.map(job=>job.id);
     try {
-      await api('/jobs/history',{job_ids:ids,confirm_job_ids:ids},'DELETE');
-      notify(`Đã xoá lịch sử ${ids.length} tác vụ.`);
+      const result = await api('/jobs/history',{job_ids:ids,confirm_job_ids:ids},'DELETE');
+      const deletedIds = Array.isArray(result?.deleted_job_ids) ? result.deleted_job_ids : [];
+      if (deletedIds.length !== ids.length || !ids.every(id => deletedIds.includes(id))) {
+        throw new Error('Máy chủ chưa xác nhận xoá đủ lịch sử đã chọn.');
+      }
+      notify(`Đã xoá thành công lịch sử ${deletedIds.length} tác vụ.`);
       if(alive.current){setChecked(current=>current.filter(id=>!ids.includes(id)));setSelection(null);}
       await refresh();
     } catch(e){notify(e.message);}
