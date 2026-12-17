@@ -924,7 +924,7 @@ function App({ user, initialTab = 'home', onLogout }) {
                                       {p.source === "demo" ? (
                                         <em>DEMO</em>
                                       ) : (
-                                        "TikTok"
+                                        p.platform === "facebook" ? "Facebook" : "TikTok"
                                       )}
                                     </small>
                                   </div>
@@ -1194,10 +1194,10 @@ function App({ user, initialTab = 'home', onLogout }) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Mở trên TikTok <ExternalLink size={15} />
+                    Mở trên {modal.post.platform === "facebook" ? "Facebook" : "TikTok"} <ExternalLink size={15} />
                   </a>
                 )}
-                {modal.post.source==='live'&&<div className="setting-explanation" style={{marginTop:16}}><div><b>Nguồn xác minh: TikTok</b><p>ID: {modal.post.video_id}<br/>Thu thập: {new Date(modal.post.observed_at||modal.post.created_at).toLocaleString('vi-VN')}<br/>Ngày đăng: {modal.post.published_at?new Date(modal.post.published_at).toLocaleString('vi-VN'):'Chưa có'}<br/>Phương thức: {modal.post.collection_method||'public web'}<br/>Tổng bình luận trên TikTok: {fmt(modal.post.comment_count)} · Đã tải: {data.comments.filter(c=>c.post_id===modal.post.id).length}</p></div></div>}
+                {modal.post.source==='live'&&<div className="setting-explanation" style={{marginTop:16}}><div><b>Nguồn xác minh: {modal.post.platform === 'facebook' ? 'Facebook' : 'TikTok'}</b><p>ID: {modal.post.video_id}<br/>Thu thập: {new Date(modal.post.observed_at||modal.post.created_at).toLocaleString('vi-VN')}<br/>Ngày đăng: {modal.post.published_at?new Date(modal.post.published_at).toLocaleString('vi-VN'):'Chưa có'}<br/>Phương thức: {modal.post.collection_method||'public web'}<br/>Tổng bình luận trên {modal.post.platform === 'facebook' ? 'Facebook' : 'TikTok'}: {fmt(modal.post.comment_count)} · Đã tải: {data.comments.filter(c=>c.post_id===modal.post.id).length}</p></div></div>}
                 <h3>Bình luận đã thu thập</h3>
                 <div className="comments">
                   {data.comments
