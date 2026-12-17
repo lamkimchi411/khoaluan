@@ -8,6 +8,7 @@ export default function EmployeeDashboard({user,logo,api,onHome}) {
   const [data,setData]=useState({posts:[],alerts:[],jobs:[]}), [tickets,setTickets]=useState([]), [schedule,setSchedule]=useState(null), [profile,setProfile]=useState(null);
   const [message,setMessage]=useState(''), [busy,setBusy]=useState(false), [loading,setLoading]=useState(true), [content,setContent]=useState(''), [selected,setSelected]=useState(null), [drafts,setDrafts]=useState([]), [edited,setEdited]=useState(''), [reviewed,setReviewed]=useState(false);
   const current=brands.find(b=>String(b.id)===String(brandId));
+  const brandStorageKey = `employee_brand_id_${user?.id || 'current'}`;
   const [alertId,setAlertId]=useState('');
   const [draftStatus,setDraftStatus]=useState('');
   useEffect(()=>{setAlertId('');},[brandId]);
@@ -18,7 +19,8 @@ export default function EmployeeDashboard({user,logo,api,onHome}) {
     return()=>{live=false;clearTimeout(timer);};
   },[selected?.id,selected?.status,edited,reviewed]);
   const run=async fn=>{setBusy(true);setMessage('');try{await fn();}catch(e){setMessage(e.message);}finally{setBusy(false);}};
-  useEffect(()=>{let live=true; Promise.all([api('/brands'),api('/profile')]).then(([b,p])=>{if(live){setBrands(b);setBrandId(String(b[0]?.id||''));setProfile(p);}}).catch(e=>live&&setMessage(e.message)).finally(()=>live&&setLoading(false));return()=>{live=false;};},[]);
+  useEffect(()=>{let live=true; Promise.all([api('/brands'),api('/profile')]).then(([b,p])=>{if(live){const savedId=localStorage.getItem(brandStorageKey);const selected=b.find(brand=>String(brand.id)===String(savedId));setBrands(b);setBrandId(String(selected?.id||b[0]?.id||''));setProfile(p);}}).catch(e=>live&&setMessage(e.message)).finally(()=>live&&setLoading(false));return()=>{live=false;};},[brandStorageKey]);
+  useEffect(()=>{if(brandId)localStorage.setItem(brandStorageKey,String(brandId));},[brandId,brandStorageKey]);
   const reloadTickets=async()=>setTickets(await api(`/tickets?brand=${brandId}`));
   useEffect(()=>{if(!brandId)return;let live=true;setLoading(true);setSelected(null);setDrafts([]);setSchedule(null);setData({posts:[],alerts:[],jobs:[]});setTickets([]);
     const load=()=>Promise.all([api(`/dashboard?brand=${brandId}&days=7&source=live&platform=${platform}`),api(`/tickets?brand=${brandId}`),api(`/brands/${brandId}/schedule`)]).then(([d,t,s])=>{if(live){setData(d);setTickets(t);setSchedule(s);}}).catch(e=>live&&setMessage(e.message)).finally(()=>live&&setLoading(false));load();const timer=setInterval(load,15000);return()=>{live=false;clearInterval(timer);};},[brandId,platform]);
