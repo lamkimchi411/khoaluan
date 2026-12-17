@@ -61,7 +61,7 @@ test("risk creates only medium and critical ticket severities", () => {
   assert.equal(riskScore({ sentiment: 'positive', score: 1, like_count: 100 }), 0);
   assert.equal(severityForRisk(29).level, 'low');
   assert.deepEqual(severityForRisk(30), { level: 'medium', queue: 'cskh', sla_minutes: 60 });
-  assert.deepEqual(severityForRisk(70), { level: 'critical', queue: 'pr', sla_minutes: 15 });
+  assert.deepEqual(severityForRisk(70), { level: 'critical', queue: 'admin', sla_minutes: 15 });
   assert.equal(riskScore({ sentiment: 'negative', score: 1, like_count: 100 }), 40);
   assert.equal(riskScore({ sentiment: 'negative', score: 1, like_count: 100, toxicity_score: 1, velocity_score: 1, topic: 'scam' }), 100);
 });

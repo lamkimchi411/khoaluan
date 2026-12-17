@@ -1,0 +1,13 @@
+.employee-page .filterbar { gap:20px; flex-wrap:wrap; }
+.employee-page .filterbar label { display:flex; align-items:center; gap:10px; margin:0; }
+.employee-charts { display:grid; grid-template-columns:1.3fr 1fr; gap:22px; margin-top:24px; }
+.employee-charts>section { min-width:0; }.employee-page .padded { padding:26px; }
+.employee-page h2 { font-size:20px; margin:0 0 16px; }.employee-stack { display:grid; gap:22px; margin-top:22px; }
+.employee-ticket { padding:18px 0; border-top:1px solid #d9e8df; margin-top:16px; overflow-wrap:anywhere; }.employee-ticket p { line-height:1.7; margin:10px 0; white-space:pre-wrap; }
+.employee-message { padding:16px; background:#e9f4eb; border:1px solid #b8d7c0; border-radius:12px; margin-bottom:20px; color:#075b3b; }
+.employee-details { display:grid; grid-template-columns:180px 1fr; gap:16px; margin:24px 0; }.employee-details dt { color:#668373; }.employee-details dd { margin:0; overflow-wrap:anywhere; }
+.employee-profile { max-width:700px; }.employee-page form label,.employee-page section>label { display:block; margin:18px 0; font-weight:600; font-size:13px; }.employee-page textarea { min-height:120px; }
+.admin-overview>.filterbar,.admin-overview .insight-strip,.admin-overview>.demo-note,.admin-overview>.page-heading>.button,.admin-staff>.filterbar,.admin-staff>.insight-strip,.admin-staff>.demo-note,.admin-staff>.page-heading>.button { display:none; }
+.admin-staff .padded { padding:26px; }.admin-staff form label { display:block; margin:18px 0; }.admin-staff form { margin-top:24px; }
+.employee-page .employee-check { display:flex; align-items:center; gap:10px; }.employee-check input { width:18px; height:18px; margin:0; }.employee-page button:disabled { opacity:.5; cursor:not-allowed; }
+@media(max-width:800px) { .employee-charts { grid-template-columns:1fr; }.employee-details { grid-template-columns:1fr; gap:8px; }.employee-details dd { margin-bottom:12px; }.employee-page .filterbar label { flex-wrap:wrap; } }

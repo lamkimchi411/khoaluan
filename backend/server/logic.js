@@ -69,7 +69,7 @@ export function riskScore({ sentiment, score = 0, like_count = 0, toxicity_score
 }
 
 export function severityForRisk(score) {
-  if (score >= 70) return { level: 'critical', queue: 'pr', sla_minutes: 15 };
+  if (score >= 70) return { level: 'critical', queue: 'admin', sla_minutes: 15 };
   if (score >= 30) return { level: 'medium', queue: 'cskh', sla_minutes: 60 };
   return { level: 'low', queue: null, sla_minutes: null };
 }

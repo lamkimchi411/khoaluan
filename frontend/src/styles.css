@@ -1222,6 +1222,27 @@ footer>span:first-child {
 .topic-trend-list i span { display: block; height: 100%; border-radius: inherit; background: #167047; }
 .ai-draft { margin-top: 12px; padding: 14px; border: 1px solid #e4eae6; border-radius: 12px; background: #fbfdfb; }
 .ai-draft p { line-height: 1.55; }
+.ai-drafts > label {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0.75rem;
+}
+.ai-drafts > label > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 7rem;
+  padding: 0.75rem;
+  border: 1px solid #cdded4;
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.ai-drafts > label + button {
+  display: block;
+  margin-bottom: 1rem;
+}
 
 .alert-row>div:nth-child(2) {
   flex: 1;
@@ -4607,3 +4628,4 @@ main:not(.public-main) .crawl-settings { background: #e9f4eb; border-color: #c3e
   .overview-analysis-header { align-items: start; flex-direction: column; gap: 8px; }
   .overview-analysis .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.report-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }

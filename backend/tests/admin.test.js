@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import {DatabaseSync} from 'node:sqlite';
+import {installAdmin} from '../server/admin.js';
+test('admin manages staff without deleting admin and replaces responses preserving history',async()=>{
+  const db=new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE staff(id INTEGER PRIMARY KEY,name TEXT,role TEXT,active BOOLEAN DEFAULT TRUE); INSERT INTO staff VALUES(4,'Admin','admin',1),(1,'Linh','cskh',1);
+    CREATE TABLE auth_users(id TEXT PRIMARY KEY,name TEXT,email TEXT UNIQUE,password_hash TEXT,role TEXT,staff_id INTEGER,phone TEXT,department TEXT);
+    INSERT INTO auth_users VALUES('admin','Admin','admin@example.com','hash','admin',4,'','');
+    CREATE TABLE auth_sessions(id TEXT,user_id TEXT);
+    CREATE TABLE tickets(id INTEGER PRIMARY KEY,assignee_id INTEGER,status TEXT); INSERT INTO tickets VALUES(1,1,'pending_approval');
+    CREATE TABLE ticket_responses(id INTEGER PRIMARY KEY,ticket_id INTEGER,content TEXT,status TEXT,approved_by TEXT,approved_at TEXT); INSERT INTO ticket_responses VALUES(1,1,'Nhân viên đề xuất','pending_approval','Linh','2026-11-23');
+    CREATE TABLE ticket_actions(id INTEGER PRIMARY KEY,ticket_id INTEGER,actor TEXT,action TEXT,detail TEXT,created_at TEXT);`);
+  db.transaction=async fn=>{db.exec('BEGIN');try{const r=await fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}};
+  const app=express();app.use(express.json());app.use((req,res,next)=>{req.user={id:'admin',name:'Admin',role:req.headers['x-test-role']||'admin',staff_id:4};next();});installAdmin(app,db);
+  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+  const request=(path,method='GET',body,role='admin')=>fetch(`http://127.0.0.1:${server.address().port}/api/admin${path}`,{method,headers:{'Content-Type':'application/json','x-test-role':role},body:body?JSON.stringify(body):undefined});
+  try{
+    assert.equal((await request('/staff','GET',undefined,'cskh')).status,403);
+    assert.equal((await request('/staff/4','DELETE',{confirm_id:4})).status,403);
+    assert.equal((await request('/staff/1','PUT',{name:'Linh',email:'linh@example.com',password:'12345678'})).status,200);
+    assert.equal(db.prepare('SELECT role FROM auth_users WHERE staff_id=1').get().role,'cskh');
+    assert.equal((await request('/staff','POST',{name:'New',email:'linh@example.com',password:'12345678'})).status,409);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM staff').get().n,2);
+    assert.equal((await request('/tickets/1/reply','POST',{content:'Vui lòng kiểm tra lại',replace:false})).status,200);
+    assert.equal((await request('/tickets/1/reply','POST',{content:'Phản hồi chính xác theo cảnh báo',replace:true})).status,200);
+    assert.equal(db.prepare('SELECT status FROM ticket_responses WHERE id=1').get().status,'archived_replaced');
+    assert.equal(db.prepare("SELECT content FROM ticket_responses WHERE status='approved'").get().content,'Phản hồi chính xác theo cảnh báo');
+    const before=db.prepare('SELECT * FROM auth_users WHERE staff_id=1').get();
+    const responsesBefore=db.prepare('SELECT * FROM ticket_responses').all();
+    const actionsBefore=db.prepare('SELECT * FROM ticket_actions').all();
+    db.prepare('INSERT INTO auth_sessions(id,user_id) VALUES(?,?)').run('old-session',before.id);
+    assert.equal((await request('/staff/1','DELETE',{confirm_id:1})).status,200);
+    assert.equal(db.prepare('SELECT assignee_id FROM tickets WHERE id=1').get().assignee_id,1);
+    assert.ok(db.prepare('SELECT id FROM staff WHERE id=4').get());
+    assert.deepEqual(db.prepare('SELECT * FROM auth_users WHERE staff_id=1').get(),before);
+    assert.equal(db.prepare('SELECT active FROM staff WHERE id=1').get().active,0);
+    assert.deepEqual(db.prepare('SELECT * FROM ticket_responses').all(),responsesBefore);
+    assert.deepEqual(db.prepare('SELECT * FROM ticket_actions').all(),actionsBefore);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM auth_sessions').get().n,0);
+    assert.equal((await request('/staff/1','PUT',{name:'Changed',email:'changed@example.com'})).status,409);
+  }finally{await new Promise(r=>server.close(r));db.close();}
+});

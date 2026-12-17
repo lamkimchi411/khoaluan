@@ -37,6 +37,11 @@ import {
   YAxis,
 } from "recharts";
 import "./styles.css";
+import AuthPage from "./AuthPage";
+import EmployeeDashboard from './EmployeeDashboard';
+import AdminInbox from './AdminInbox';
+import AdminStaff from './AdminStaff';
+import AdminTicketReply from './AdminTicketReply';
 
 const labels = {
   positive: "Tích cực",
@@ -76,14 +81,16 @@ async function api(path, body, method = "POST") {
   const r = await fetch(
     apiBase + "/api" + path,
     body === undefined
-      ? {}
+      ? { credentials: 'include' }
       : {
           method,
+          credentials: 'include',
           headers: { "Content-Type": "application/json", ...(localStorage.getItem('brandpulse_actor_id') ? { 'X-Actor-ID': localStorage.getItem('brandpulse_actor_id') } : {}) },
           body: JSON.stringify(body),
         },
   );
   if (!r.ok) {
+    if (r.status === 401) window.dispatchEvent(new Event('auth-expired'));
     let e;
     try {
       e = await r.json();
@@ -102,10 +109,11 @@ function TicketDesk({ brandId, notify, refreshDashboard }) {
   const approveResponse = async response => { try { await api(`/tickets/${selected.id}/responses/${response.id}/approve`, {}, 'PATCH'); const detail = await api(`/tickets/${selected.id}`); setSelected(detail); await load(); notify('Đã duyệt phản hồi. Bước tiếp theo: phát hành.'); } catch (e) { notify(e.message); } };
   const publish = async (response) => { try { await api(`/tickets/${selected.id}/responses/${response.id}/publish`, { mode: 'manual' }); const detail = await api(`/tickets/${selected.id}`); setSelected(detail); await load(); notify('Đã ghi nhận phản hồi đã phát hành; ticket chuyển sang Đã xử lý.'); } catch (e) { notify(e.message); } };
   return <section className="card padded">
-    <div className="card-heading"><div><h2>Trung tâm xử lý khủng hoảng</h2><p>Ticket chỉ được đóng sau khi phản hồi đã được duyệt và phát hành. Ticket quá SLA được đánh dấu đỏ.</p></div><span className="count-badge">{tickets.filter(t => t.status !== 'closed').length} mở</span></div>
+    {selected && <AdminTicketReply key={selected.id} ticket={selected} api={api} onSaved={async()=>{setSelected(await api(`/tickets/${selected.id}`));await load();}}/>}
+    <div className="card-heading"><div><h2>Trung tâm xử lý phản hồi</h2><p>Luồng ticket: Open → Review/Edit → Approved → Published → Closed. Ticket quá SLA được đánh dấu đỏ.</p></div><span className="count-badge">{tickets.filter(t => t.status !== 'closed').length} mở</span></div>
     {loading ? <p className="muted">Đang tải ticket…</p> : !tickets.length ? <div className="empty"><ShieldCheck size={36}/><b>Chưa có ticket cần xử lý</b><p>Các tín hiệu rủi ro thấp chỉ được lưu để theo dõi.</p></div> : <div className="ticket-list">{tickets.map(t => <article className={`alert-row ${t.escalated_at ? 'ticket-overdue' : ''}`} key={t.id}>
       <div className="metric-icon orange"><Bell size={20}/></div><div className="ticket-body"><b>#{t.id} · {t.severity === 'critical' ? 'Khủng hoảng PR' : 'CSKH'} · {t.risk_score}/100</b><p>{t.comment_text || t.caption || 'Không còn nội dung nguồn'}</p><small>Phân công: {t.assignee_name || 'Chưa phân công'} · SLA: {new Date(t.due_at).toLocaleString('vi-VN')} {t.escalated_at ? ' · QUÁ HẠN' : ''}</small></div>
-      <div className="ticket-actions"><button className="button outline" onClick={() => getDrafts(t)}>Soạn / Duyệt</button>{t.status === 'open' && <button className="button outline" onClick={() => update(t.id, 'monitoring')}>Đang theo dõi</button>}{t.status === 'resolved' && <button className="button primary" onClick={() => update(t.id, 'closed', 'Đã kiểm tra việc xử lý hoàn tất')}>Đóng ticket</button>}</div>
+      <div className="ticket-actions"><button className="button outline" onClick={() => getDrafts(t)}>Soạn / Duyệt</button>{t.status === 'published' && <button className="button primary" onClick={() => update(t.id, 'closed', 'Đã kiểm tra việc xử lý hoàn tất')}>Đóng ticket</button>}</div>
     </article>)}</div>}
     {selected && <div className="ai-drafts"><div className="card-heading"><div><h3>Gợi ý phản hồi AI · Ticket #{selected.id}</h3><p>Luồng bắt buộc: soạn → chờ PR/Admin duyệt → phát hành → đóng ticket.</p></div><button className="icon-button" onClick={() => setSelected(null)}><X size={18}/></button></div>{drafts.map((draft, i) => <div className="ai-draft" key={i}><b>Phương án {String.fromCharCode(65+i)}</b><p>{draft}</p><button className="button outline" onClick={() => setEdited(draft)}>Chọn phương án</button></div>)}<label>Phản hồi cần duyệt<textarea value={edited} maxLength={5000} onChange={e => setEdited(e.target.value)} /></label><button className="button primary" disabled={!edited.trim()} onClick={submitResponse}>Gửi chờ duyệt</button>{selected.responses?.map(r => <div className="ai-draft" key={r.id}><b>Phản hồi #{r.id} · {r.status.startsWith('archived_') ? 'Lịch sử vòng trước' : r.status === 'published' ? 'Đã phát hành' : r.status === 'pending_approval' ? 'Chờ duyệt' : 'Đã duyệt'}</b><p>{r.content}</p>{r.status === 'pending_approval' && <button className="button primary" onClick={() => approveResponse(r)}>PR/Admin duyệt</button>}{r.status === 'approved' && <button className="button primary" onClick={() => publish(r)}>Ghi nhận phát hành</button>}</div>)}<details className="channel-help"><summary>Nhật ký ticket ({selected.actions?.length || 0})</summary>{selected.actions?.map(a => <p key={a.id}><b>{a.action}</b> · {a.actor} · {new Date(a.created_at).toLocaleString('vi-VN')}<br/>{a.detail}</p>)}</details></div>}
   </section>;
@@ -133,11 +141,12 @@ function TopicTrend({ comments }) {
   const label = { quality:'Chất lượng', service:'Dịch vụ', price:'Giá', scam:'Lừa đảo', delivery:'Giao hàng', other:'Khác' }, max = Math.max(1, ...topics.map(x => x.recent));
   return <section className="card padded"><div className="card-heading"><div><h2>Vấn đề đang tăng</h2><p>So sánh 24 giờ gần nhất với giai đoạn trước đó trong dữ liệu đã thu thập.</p></div><span className="subtle-tag">Theo chủ đề</span></div>{topics.length ? <div className="topic-trend-list">{topics.map(x => <div key={x.topic}><div><b>{label[x.topic] || x.topic}</b><small>{x.recent} phản ánh gần đây · {x.growth >= 0 ? '+' : ''}{x.growth} so với kỳ trước</small></div><i><span style={{width:`${Math.max(8,x.recent / max * 100)}%`}} /></i></div>)}</div> : <p className="muted">Chưa có bình luận có thể phân loại chủ đề trong khoảng thời gian này.</p>}</section>;
 }
-function App() {
+function App({ user, initialTab = 'home', onLogout }) {
+  const [loggingOut, setLoggingOut] = useState(false);
   const refreshId=useRef(0);
   const [brands, setBrands] = useState([]),
     [brandId, setBrandId] = useState(1),
-    [tab, setTab] = useState("home"),
+    [tab, setTab] = useState(initialTab),
     [days, setDays] = useState(7),
     [source,setSource] = useState('live'),
     [videoLinks,setVideoLinks] = useState(''),
@@ -156,21 +165,26 @@ function App() {
     [loaded, setLoaded] = useState(false),
     [staff, setStaff] = useState([]),
     [actorId, setActorId] = useState(() => localStorage.getItem('brandpulse_actor_id') || '4');
-  const actor = staff.find(s => String(s.id) === String(actorId));
-  useEffect(() => { api('/staff').then(setStaff).catch(() => {}); }, []);
+  const actor = staff.find(s => String(s.id) === String(user?.staff_id));
+  useEffect(() => { if(user) api('/staff').then(setStaff).catch(() => {}); }, [user]);
   useEffect(() => { localStorage.setItem('brandpulse_actor_id', actorId); }, [actorId]);
   const current = brands.find((x) => x.id === brandId);
+  useEffect(() => {
+    if (current) setSource(current.facebook_page_id ? 'facebook' : 'live');
+  }, [current?.id, current?.facebook_page_id]);
   const refresh = async () => {
     const requestId=++refreshId.current;
     try {
       const [b, d, h] = await Promise.all([
         api("/brands"),
-        api(`/dashboard?brand=${brandId}&days=${days}&source=${source}`),
+        api(`/dashboard?brand=${brandId}&days=${days}&source=${source === 'facebook' ? 'live' : source}`),
         api("/health"),
       ]);
       if(requestId!==refreshId.current)return;
       setBrands(b);
-      setData(d);
+      const posts = source === 'demo' ? d.posts : d.posts.filter(p => (p.platform || 'tiktok') === (source === 'facebook' ? 'facebook' : 'tiktok'));
+      const postIds = new Set(posts.map(p => String(p.id)));
+      setData({...d, posts, comments:d.comments.filter(c => postIds.has(String(c.post_id)))});
       setHealth(h);
       setLoaded(true);
     } catch (e) {
@@ -178,11 +192,12 @@ function App() {
     }
   };
   useEffect(() => {
+    if (!user) return;
     setLoaded(false);
     refresh();
     const t = setInterval(refresh, 15000);
     return () => {clearInterval(t);refreshId.current++;};
-  }, [brandId, days, source]);
+  }, [brandId, days, source, user]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(""), 6000);
@@ -231,38 +246,47 @@ function App() {
       }),
     [data, days],
   );
-  const exportCSV = () => {
-    const clean = (v) =>
-      '"' +
-      String(v ?? "")
-        .replace(/^[=+@-]/, "'$&")
-        .replaceAll('"', '""') +
-      '"';
-    const csv =
-      "\uFEFF" +
-      [
-        ["Nội dung", "Tác giả", "Lượt xem", "Cảm xúc", "Nguồn", "URL"],
-        ...filtered.map((p) => [
-          p.caption,
-          p.author,
-          p.views,
-          labels[p.sentiment],
-          p.source,
-          p.video_url,
-        ]),
-      ]
-        .map((r) => r.map(clean).join(","))
-        .join("\r\n");
-    const url = URL.createObjectURL(
-      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "brandpulse-report.csv";
-    a.click();
-    URL.revokeObjectURL(url);
+  const canExportReport = user?.role === 'admin';
+  const [reportDate, setReportDate] = useState(() =>
+    new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  const [exporting, setExporting] = useState(false);
+  const exportCSV = async () => {
+    if (!canExportReport || !reportDate || exporting) return;
+    setExporting(true);
+    try {
+      const report = await api('/reports/daily?' + new URLSearchParams({ brand: brandId, date: reportDate, source }));
+      const posts = report.posts.filter(p =>
+        (sentiment === 'all' || p.sentiment === sentiment) &&
+        [p.caption, p.author].join(' ').toLowerCase().includes(query.toLowerCase()));
+      const rows = [
+        ['BÁO CÁO GIÁM SÁT THƯƠNG HIỆU THEO NGÀY'],
+        ['Ngày ghi nhận lần đầu (giờ Việt Nam)', reportDate], ['Thương hiệu', report.brand],
+        ['Nguồn', { live: 'TikTok', facebook: 'Facebook', demo: 'Dữ liệu minh họa' }[source]],
+        ['Từ khóa lọc', query || 'Tất cả'], ['Bộ lọc cảm xúc', labels[sentiment] || 'Tất cả'],
+        [], ['TỔNG HỢP'], ['Số bài viết', posts.length],
+        ...Object.entries(labels).map(([key, label]) => [label, posts.filter(p => p.sentiment === key).length]),
+        [], ['CHI TIẾT BÀI VIẾT'],
+        ['STT', 'Giờ ghi nhận (GMT+7)', 'Tác giả', 'Nội dung', 'Cảm xúc', 'Lượt xem tại thời điểm xuất', 'Liên kết'],
+        ...posts.map((p, i) => [i + 1, new Date(p.created_at).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
+          p.author, p.caption, labels[p.sentiment] || 'Chưa phân loại', p.views ?? 'Chưa có', p.video_url]),
+      ];
+      if (!posts.length) rows.push(['Không có bài viết phù hợp trong ngày.']);
+      const quote = value => '"' + String(value ?? '').replace(/^(?=\s*[=+@-])/, "'").replaceAll('"', '""') + '"';
+      const csv = '\uFEFF' + rows.map(row => row.map(quote).join(',')).join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bao-cao-' + brandId + '-' + source + '-' + reportDate + '.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setToast(error.message);
+    } finally {
+      setExporting(false);
+    }
   };
   const navigate = (t) => {
+    if (t !== 'home' && !user) { sessionStorage.setItem('auth_destination', t); window.location.hash = '/login'; return; }
     setTab(t);
     setQuery("");
     setSentiment("all");
@@ -276,6 +300,7 @@ function App() {
       block: "center",
     });
   };
+  if (user?.role === 'cskh' && tab !== 'home') return <EmployeeDashboard user={user} logo={<BrandLogo/>} api={api} onHome={() => navigate('home')}/>;
   return (
     <div className="app-shell">
       {tab !== "home" && (
@@ -288,9 +313,9 @@ function App() {
           {[
             [Sparkles, "home", "Trang chủ"],
             [LayoutDashboard, "overview", "Tổng quan"],
-            [Radio, "feed", "Nguồn nhắc đến"],
             [Bell, "alerts", "Cảnh báo & xử lý"],
-            [Tag, "brands", "Thương hiệu"],
+            [Settings, "brands", "Cấu hình"],
+            [Tag, "staff", "Nhân sự"],
           ].map(([Icon, id, label]) => (
             <button
               className={tab === id ? "nav-item active" : "nav-item"}
@@ -325,6 +350,7 @@ function App() {
                 <BrandLogo />
               </a>
               <div className="home-nav-links"><a href="#giai-phap">Giải pháp</a><a href="#quy-trinh">Khám phá</a><a href="#tinh-nang">Tính năng</a></div>
+              <div className="home-auth-links">{user ? <button className="home-logout" type="button" disabled={loggingOut} onClick={async()=>{setLoggingOut(true);try{await onLogout();}catch(e){setToast(e.message);setLoggingOut(false);}}}>{loggingOut?'Đang đăng xuất…':'Đăng xuất'}</button> : <><a href="#/login">Đăng nhập</a><a href="#/register">Đăng ký <ArrowRight size={15}/></a></>}</div>
               <button className="home-settings-icon" aria-label="Mở thương hiệu và cấu hình cảnh báo" onClick={() => navigate("brands")}>
                 <Settings size={19}/><span>Cài đặt cảnh báo</span>
               </button>
@@ -340,13 +366,13 @@ function App() {
                   overview: "Tổng quan",
                   feed: "Nguồn nhắc đến",
                   alerts: "Cảnh báo & xử lý",
-                  brands: "Thương hiệu",
+                  brands: "Cấu hình", staff: "Nhân sự",
                 }[tab]
               }
             </b>
           </div>
           <div className="topbar-right">
-            <select aria-label="Vai trò đang thao tác" value={actorId} onChange={e => setActorId(e.target.value)}>{staff.map(s => <option key={s.id} value={s.id}>{s.name} · {s.role.toUpperCase()}</option>)}</select>
+            <span>{user?.name} · {user?.role === 'admin' ? 'ADMIN' : 'CSKH'}</span>
             <span className="connection">
               <span className={health.api ? "live-dot" : "offline-dot"} />
               {health.api ? "Hệ thống sẵn sàng" : "Đang kết nối"}
@@ -364,7 +390,8 @@ function App() {
             </>
           )}
         </header>
-        <div className={tab === "home" ? "page home-page" : "page"}>
+        <div className={tab === "home" ? "page home-page" : `page admin-${tab}`}>
+          {user?.role==='admin' && tab==='alerts' && <AdminInbox api={api} onOpen={item=>{setBrandId(Number(item.brand_id));navigate('alerts');}}/>}
           <div className="page-heading">
             <div>
               <div className="eyebrow">HỆ THỐNG LẮNG NGHE MẠNG XÃ HỘI</div>
@@ -375,7 +402,7 @@ function App() {
                     overview: "Lắng nghe thương hiệu của bạn",
                     feed: "Mọi cuộc trò chuyện, một nơi",
                     alerts: "Phát hiện sớm. Xử lý đúng hạn.",
-                    brands: "Thương hiệu đang theo dõi",
+                    brands: "Cấu hình thương hiệu và quét", staff: "Quản lý nhân sự",
                   }[tab]
                 }
               </h1>
@@ -383,12 +410,18 @@ function App() {
                 Theo dõi cuộc trò chuyện, nắm bắt cảm xúc và chủ động trước rủi ro.
               </p>
             </div>
-            <button className="button outline" onClick={exportCSV}>
-              <Download size={16} />
-              Xuất báo cáo
-            </button>
+            {canExportReport && (
+              <div className="report-controls">
+                <label>Ngày báo cáo <input type="date" value={reportDate} onChange={e => setReportDate(e.target.value)} /></label>
+                <button className="button outline" disabled={!reportDate || exporting || !current} onClick={exportCSV}>
+                <Download size={16} />
+                {exporting ? 'Đang xuất…' : 'Xuất báo cáo'}
+                </button>
+              </div>
+            )}
           </div>
-          <div className="filterbar">
+          {tab==='overview'&&<div className="employee-message">Thương hiệu: <b>{current?.name||'Chưa cấu hình'}</b> · Sàn: <b>{source==='facebook'?'Facebook':'TikTok'}</b> · {source==='demo'?'Dữ liệu demo':'Dữ liệu thật'} · {days} ngày</div>}
+          {tab === "brands" && <div className="filterbar">
             <div className="filters-left">
               <span className="brand-icon">
                 {current?.name?.slice(0, 1) || "B"}
@@ -405,12 +438,12 @@ function App() {
                 ))}
               </select>
               <span className="divider" />
-              <span className="platform-icon">♪</span>
-              <span className="platform-label">TikTok</span>
-              <span className="platform-badge">WEB CÔNG KHAI</span>
+              <span className="platform-icon">{source === 'facebook' ? <Globe size={20}/> : '♪'}</span>
+              <span className="platform-label">{source === 'facebook' ? 'Facebook' : 'TikTok'}</span>
+              {source !== 'facebook' && <span className="platform-badge">WEB CÔNG KHAI</span>}
             </div>
             <div className="filters-right">
-              <select aria-label="Nguồn dữ liệu" value={source} onChange={e=>setSource(e.target.value)}><option value="live">TikTok · dữ liệu thật</option><option value="demo">Demo · minh họa</option></select>
+              <select aria-label="Nguồn dữ liệu" value={source} onChange={e=>setSource(e.target.value)}><option value="live">TikTok · dữ liệu thật</option><option value="facebook">Facebook · dữ liệu thật</option><option value="demo">Demo · minh họa</option></select>
               <select
                 aria-label="Khoảng thời gian"
                 value={days}
@@ -422,10 +455,11 @@ function App() {
               </select>
               <button
                 className="button primary"
-                disabled={busy || data.jobs.some((j) => j.status === "running")}
+                disabled={busy || (source === 'facebook' && !current?.facebook_page_id) || data.jobs.some((j) => j.status === "running")}
+                title={source === 'facebook' && !current?.facebook_page_id ? 'Vui lòng lưu Facebook Page ID trong cấu hình trước khi quét' : undefined}
                 onClick={() =>
                   action(
-                    () => api("/crawl", { brand_id: brandId }),
+                    () => api(source === 'facebook' ? '/facebook/crawl' : '/crawl', { brand_id: brandId }),
                     "Đã bắt đầu thu thập. Xem tiến độ tại Nguồn nhắc đến.",
                   )
                 }
@@ -434,7 +468,7 @@ function App() {
                 Thu thập ngay
               </button>
             </div>
-          </div>
+          </div>}
           {source==='live'&&<div className="insight-strip"><Radio size={20}/><div><b>Dữ liệu TikTok thật · {data.posts.length} bài · {data.comments.length} bình luận đã tải</b><p>{data.comments.filter(c=>c.sentiment==='negative').length} bình luận tiêu cực. Chỉ số không lấy được hiển thị “—”. Biểu đồ tính theo thời điểm thu thập; dữ liệu demo được tách riêng.</p></div><button onClick={()=>navigate('feed')}>Lịch quét từ khóa <ArrowRight size={16}/></button></div>}
           {data.posts.some((p) => p.source === "demo") && (
             <div className="demo-note">
@@ -531,7 +565,6 @@ function App() {
                           <span className="play-icon">▶</span> Xem quy trình
                         </button>
                       </div>
-                      <div className="home-trust"><ShieldCheck size={16} /> Chỉ xử lý dữ liệu công khai từ TikTok Web</div>
                     </div>
                     <div className="hero-visual" aria-label="Minh hoạ dữ liệu thương hiệu theo thời gian thực">
                       <div className="scene-orbit orbit-a" /><div className="scene-orbit orbit-b" />
@@ -805,9 +838,12 @@ function App() {
                       Khám phá <ArrowRight size={16} />
                     </button>
                   </div>
+                  <section className="card padded" aria-label="Lịch sử quét">
+                    <CrawlHistory key={brandId} brandId={brandId} revision={data.jobs} readOnly />
+                  </section>
                 </>
               )}
-              {(tab === "overview" || tab === "feed") && (
+              {tab === "feed" && (
                 <section className="card feed-card">
                   <div className="card-heading">
                     <div>
@@ -949,7 +985,7 @@ function App() {
                   </div>
                 </section>
               )}
-              {tab === "overview" && (
+              {tab === "feed" && (
                 <section className="overview-analysis" aria-label="Phân tích vận hành nâng cao">
                   <div className="overview-analysis-header">
                     <h2>Phân tích vận hành</h2>
@@ -991,6 +1027,7 @@ function App() {
                   <TicketDesk brandId={brandId} notify={setToast} refreshDashboard={refresh} />
                 </>
               )}
+              {tab === "staff" && <AdminStaff api={api}/>}
               {tab === "brands" && (
                 <>
                   {current && <div className="settings-layout">
@@ -1015,6 +1052,7 @@ function App() {
                       Thêm thương hiệu
                     </button>
                   </div>
+                  {current && <section className="card padded"><h2>Cấu hình và thực hiện quét</h2><CrawlSettings key={brandId} brandId={brandId} notify={setToast}/></section>}
                 </>
               )}
               {tab === "feed" && (
@@ -1364,7 +1402,7 @@ function ChannelsPanel({ current, busy, save }) {
 }
 const stopLabels={post_limit:'Đạt giới hạn bài/lượt',comment_limit:'Đạt giới hạn bình luận',scroll_limit:'Đạt giới hạn cuộn',no_new_results:'Không tải thêm kết quả',end_of_search_response:'TikTok báo hết trang tìm kiếm',end_of_public_comments:'TikTok báo hết trang bình luận công khai',no_more_loaded:'Không tải thêm bình luận',comments_unavailable:'Không tải được bình luận',page_error:'Lỗi trang',access_required:'Cần đăng nhập/xác minh',not_loaded:'Chưa tải'};
 function JobReport({job}){let r;try{r=JSON.parse(job.report);}catch{}if(!r)return null;const facebook=r.mode==='facebook_page';return <div className="job-report"><p><b>{facebook?'Facebook Page':r.mode==='keywords'?'Tìm theo từ khóa':'URL tùy chọn'}{!facebook&&`: ${(r.search?.map(s=>s.keyword) || r.keywords)?.join(', ')}`}</b><br/>{r.discovered} bài phát hiện · {r.saved_posts} bài lưu · {r.saved_comments} bình luận tải · {r.posts_with_comments} bài có bình luận</p>{!facebook&&<p>Giới hạn: {r.limits?.posts} bài/lượt, {r.limits?.comments_per_post} bình luận/bài. “Hoàn tất lượt” không có nghĩa là đã lấy toàn bộ TikTok.</p>}<details><summary>Phạm vi dữ liệu từng bài</summary>{r.comment_coverage?.map(c=><p key={c.video_id}>#{c.video_id}: {c.collected}/{c.reported_total??'không rõ'} bình luận · {stopLabels[c.stop_reason]||c.stop_reason}</p>)}</details></div>}
-function CrawlHistory({brandId,revision,refresh,notify}) {
+function CrawlHistory({brandId,revision,refresh,notify,readOnly=false}) {
   const [checked,setChecked]=useState([]);
   const selectable=job=>job.status!=='running';
   const [page,setPage]=useState({jobs:[],has_more:false}), [cursors,setCursors]=useState([null]);
@@ -1397,29 +1435,31 @@ function CrawlHistory({brandId,revision,refresh,notify}) {
     finally{if(alive.current)setDeleting(false);}
   }
   return <div className="crawl-history">
-    <h2 className="jobs-heading">Lịch sử thu thập</h2>
+    <h2 className="jobs-heading">{readOnly ? 'Lịch sử quét' : 'Lịch sử thu thập'}</h2>
+    {!readOnly && <>
     <p className="muted">Xoá lịch sử của các lượt quét đã kết thúc. Dữ liệu thu thập vẫn được giữ lại trên dashboard.</p>
     <div className="job-data-actions">
       <label><input type="checkbox" aria-label="Chọn tất cả lịch sử có thể xoá trên trang" disabled={loading||deleting||!page.jobs.some(selectable)} checked={page.jobs.some(selectable)&&page.jobs.filter(selectable).every(job=>checked.includes(job.id))} onChange={e=>setChecked(e.target.checked?page.jobs.filter(selectable).map(job=>job.id):[])}/> Chọn tất cả trên trang</label>
       <button type="button" className="button danger-outline" disabled={!checked.length||loading||deleting} onClick={event=>{trigger.current=event.currentTarget;setSelection({jobs:page.jobs.filter(job=>checked.includes(job.id)&&selectable(job))});}}><Trash2 size={15}/>{`Xoá lịch sử đã chọn (${checked.length})`}</button>
     </div>
+    </>}
     {error&&<p role="alert">{error}</p>}
     {loading&&!page.jobs.length&&<p role="status">Đang tải lịch sử…</p>}
     {!loading&&!error&&!page.jobs.length&&<div className="empty">Chưa có tác vụ nào. Chọn “Thu thập ngay” để bắt đầu.</div>}
     {page.jobs.map(job=><div className="job" key={job.id}>
       <span className={'job-status '+job.status}>{job.status==='running'?'Đang chạy':job.status==='completed'?'Hoàn tất lượt':job.status==='partial'?'Dữ liệu một phần':'Không thành công'}</span>
       <div className="job-content">
-        <label><input type="checkbox" aria-label={`Chọn lịch sử tác vụ #${job.id}`} disabled={!selectable(job)||deleting} checked={checked.includes(job.id)} onChange={e=>setChecked(ids=>e.target.checked?[...ids,job.id]:ids.filter(id=>id!==job.id))}/> Chọn lịch sử này</label>
+        {!readOnly && <label><input type="checkbox" aria-label={`Chọn lịch sử tác vụ #${job.id}`} disabled={!selectable(job)||deleting} checked={checked.includes(job.id)} onChange={e=>setChecked(ids=>e.target.checked?[...ids,job.id]:ids.filter(id=>id!==job.id))}/> Chọn lịch sử này</label>}
         <b>Tác vụ #{job.id}</b>
         <JobReport job={job}/>
         <details open={job.status==='running'}><summary>Nhật ký chi tiết</summary><pre>{job.message}</pre></details>
         <small>{new Date(job.created_at).toLocaleString('vi-VN')}</small>
-        <div className="job-data-actions">
+        {!readOnly && <div className="job-data-actions">
           <button type="button" className="button danger-outline" aria-label={`Xoá lịch sử tác vụ #${job.id}`}
             disabled={job.status==='running'||deleting}
             onClick={event=>{trigger.current=event.currentTarget;setSelection({jobs:[job]});}}><Trash2 size={15}/>Xoá lịch sử tác vụ</button>
           {job.status==='running'&&<small>Chỉ xoá được sau khi lượt quét kết thúc.</small>}
-        </div>
+        </div>}
       </div>
     </div>)}
     <div className="history-pagination">
@@ -1452,4 +1492,41 @@ function CrawlSettings({brandId,notify}){
  <p className="muted">Lượt tiếp theo: {value.enabled&&value.next_run_at?new Date(value.next_run_at).toLocaleString('vi-VN'):'Chưa bật hoặc chưa lưu lịch'}</p>
  <button className="button primary" disabled={saving}><Check size={16}/>Lưu lịch quét</button></form>
 }
-createRoot(document.getElementById("root")).render(<App />);
+function Root() {
+  const [route, setRoute] = useState(window.location.hash);
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const [destination, setDestination] = useState('home');
+  useEffect(() => {
+    fetch(`${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}/api/auth/me`, {credentials:'include'})
+      .then(r => r.ok ? r.json() : null).then(result => setUser(result?.user || null)).catch(() => setUser(null)).finally(() => setChecking(false));
+    const expired = () => { setUser(null); window.location.hash = '/login'; };
+    window.addEventListener('auth-expired', expired);
+    return () => window.removeEventListener('auth-expired', expired);
+  }, []);
+  useEffect(() => {
+    const update = () => { setRoute(window.location.hash); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+  if (checking) return <div className="empty"><LoaderCircle className="spin"/>Đang kiểm tra phiên đăng nhập…</div>;
+  const login = account => {
+    setUser(account);
+    const requested = sessionStorage.getItem('auth_destination');
+    setDestination(['overview','feed','alerts','brands'].includes(requested) ? requested : 'overview');
+    sessionStorage.removeItem('auth_destination');
+    window.location.hash = '';
+  };
+  const logout = async () => {
+    await api('/auth/logout', {});
+    setUser(null);
+    setDestination('home');
+    sessionStorage.removeItem('auth_destination');
+    setRoute('');
+    window.location.hash = '';
+  };
+  return !user && (route === '#/login' || route === '#/register')
+    ? <AuthPage key={route} register={route === '#/register'} logo={<BrandLogo />} onLogin={login} />
+    : <App key={user?.id || 'guest'} user={user} initialTab={user ? destination : 'home'} onLogout={logout} />;
+}
+createRoot(document.getElementById("root")).render(<Root />);

@@ -1,4 +1,7 @@
 import express from 'express';
+import { installAuth } from './auth.js';
+import { installEmployee } from './employee.js';
+import { installAdmin } from './admin.js';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { crisis, validatePost, viralSpike, riskScore, severityForRisk } from './logic.js';
@@ -20,17 +23,26 @@ const driver = process.env.DB_DRIVER || 'mysql';
 if (!['mysql', 'sqlite', 'postgres'].includes(driver)) throw Error('DB_DRIVER phải là mysql, postgres hoặc sqlite');
 const db = driver === 'postgres' ? await createPostgresDatabase({ schema: process.env.PG_SCHEMA || 'public' }) : driver === 'mysql' ? await createMysqlDatabase() : createSqliteDatabase();
 for (const sql of [
-  "ALTER TABLE brands ADD COLUMN facebook_page_id TEXT", "ALTER TABLE posts ADD COLUMN platform TEXT NOT NULL DEFAULT 'tiktok'",
+  "ALTER TABLE brands ADD COLUMN slug TEXT", "ALTER TABLE brands ADD COLUMN facebook_page_id TEXT", "ALTER TABLE posts ADD COLUMN platform TEXT NOT NULL DEFAULT 'tiktok'",
   "ALTER TABLE comments ADD COLUMN topic VARCHAR(50) NOT NULL DEFAULT 'other'", "ALTER TABLE comments ADD COLUMN toxicity_score DOUBLE PRECISION NOT NULL DEFAULT 0",
   "ALTER TABLE comments ADD COLUMN analysis_evidence TEXT", "ALTER TABLE comments ADD COLUMN confidence DOUBLE PRECISION NOT NULL DEFAULT 0"
 ]) {
   try { await db.exec(sql); } catch (error) { if (!/duplicate column|already exists/i.test(error.message)) throw error; }
 }
+const slugify = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 110) || 'brand';
+async function uniqueBrandSlug(name, currentId = null) {
+  const base = slugify(name); let slug = base; let suffix = 2;
+  while (await db.prepare('SELECT id FROM brands WHERE slug=? AND id<>?').get(slug, currentId || 0)) slug = `${base}-${suffix++}`;
+  return slug;
+}
+for (const b of await db.prepare('SELECT id,name,slug FROM brands').all()) {
+  if (!b.slug) await db.prepare('UPDATE brands SET slug=? WHERE id=?').run(await uniqueBrandSlug(b.name, b.id), b.id);
+}
 if (!(await db.prepare('SELECT id FROM brands LIMIT 1').get())) {
-  for (const [name, keywords] of [['VinFast', 'VinFast, VF 3, VF 8'], ['Shopee', 'Shopee, ShopeeFood'], ['Fahasa', 'Fahasa, Nhà sách Fahasa']]) await db.prepare('INSERT INTO brands(name,keywords) VALUES(?,?)').run(name, keywords);
+  for (const [name, keywords] of [['VinFast', 'VinFast, VF 3, VF 8'], ['Shopee', 'Shopee, ShopeeFood'], ['Fahasa', 'Fahasa, Nhà sách Fahasa']]) await db.prepare('INSERT INTO brands(name,slug,keywords) VALUES(?,?,?)').run(name, await uniqueBrandSlug(name), keywords);
 }
 if (!(await db.prepare('SELECT id FROM staff LIMIT 1').get())) {
-  for (const [name, role] of [['Linh CSKH','cskh'],['Minh CSKH','cskh'],['An PR Manager','pr'],['Quản trị viên','admin']])
+  for (const [name, role] of [['Linh CSKH', 'cskh'], ['Quản trị viên', 'admin']])
     await db.prepare('INSERT INTO staff(name,role) VALUES(?,?)').run(name, role);
 }
 const app = express();
@@ -46,20 +58,26 @@ app.use(express.json({
   limit: '2mb'
 }));
 const all = async (sql, ...args) => await db.prepare(sql).all(...args);
-const brand = async id => await db.prepare("SELECT * FROM brands WHERE id=?").get(Number(id));
+await installAuth(app, db);
+installAdmin(app, db);
+await installEmployee(app, db);
+const brand = async idOrSlug => {
+  const value = String(idOrSlug);
+  return /^\d+$/.test(value) ? await db.prepare("SELECT * FROM brands WHERE id=?").get(Number(value)) : await db.prepare("SELECT * FROM brands WHERE slug=?").get(value);
+};
 const crawlData = await createCrawlData(db);
 const crawlerJobs = await createCrawlerJobs(db, { onJobCreated: crawlData.register, withDataLock: crawlData.exclusive });
 const facebookCollector = createFacebookCollector(db, { registerRun: crawlData.register });
-app.get('/api/brands/:id/jobs', async (req,res) => {
-  const brandId = Number(req.params.id), before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
-  if (!Number.isSafeInteger(brandId) || !Number.isSafeInteger(before)) return res.status(400).json({error:'ID không hợp lệ'});
-  const rows = await all('SELECT j.*,r.job_id AS tracked_job_id,r.deleted_at FROM jobs j LEFT JOIN crawl_data_runs r ON r.job_id=j.id WHERE j.brand_id=? AND j.id<? ORDER BY j.id DESC LIMIT 21',brandId,before);
-  res.json({ jobs:rows.slice(0,20), has_more: rows.length>20 });
+app.get('/api/brands/:id/jobs', async (req, res) => {
+  const brandId = (await brand(req.params.id))?.id, before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
+  if (!Number.isSafeInteger(brandId) || !Number.isSafeInteger(before)) return res.status(400).json({ error: 'ID không hợp lệ' });
+  const rows = await all('SELECT j.*,r.job_id AS tracked_job_id,r.deleted_at FROM jobs j LEFT JOIN crawl_data_runs r ON r.job_id=j.id WHERE j.brand_id=? AND j.id<? ORDER BY j.id DESC LIMIT 21', brandId, before);
+  res.json({ jobs: rows.slice(0, 20), has_more: rows.length > 20 });
 });
-app.delete('/api/jobs/history', async (req,res) => {
-  const ids=req.body?.job_ids, confirmed=req.body?.confirm_job_ids;
-  if (!Array.isArray(ids) || !ids.length || ids.length>20 || !ids.every(id=>Number.isSafeInteger(id)&&id>0) || new Set(ids).size!==ids.length || JSON.stringify(ids) !== JSON.stringify(confirmed)) return res.status(400).json({error:'Vui lòng xác nhận đúng các lịch sử tác vụ cần xoá'});
-  try { res.json(await crawlData.removeHistories(ids)); } catch(e) { res.status(e.status||500).json({error:e.message}); }
+app.delete('/api/jobs/history', async (req, res) => {
+  const ids = req.body?.job_ids, confirmed = req.body?.confirm_job_ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 20 || !ids.every(id => Number.isSafeInteger(id) && id > 0) || new Set(ids).size !== ids.length || JSON.stringify(ids) !== JSON.stringify(confirmed)) return res.status(400).json({ error: 'Vui lòng xác nhận đúng các lịch sử tác vụ cần xoá' });
+  try { res.json(await crawlData.removeHistories(ids)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 app.get('/api/brands/:id/schedule', async (req, res) => {
   const b = await brand(req.params.id);
@@ -106,7 +124,7 @@ async function raiseAlert(id, reason, { force = false } = {}) {
   });
   let output = "";
   child.stdout.on("data", x => output = (output + x).slice(-1000));
-  child.stdin.on("error", () => {});
+  child.stdin.on("error", () => { });
   child.on("error", async () => await db.prepare("UPDATE alerts SET delivery=? WHERE id=?").run("Không khởi động được dịch vụ thông báo", result.lastInsertRowid));
   child.on("close", async () => await db.prepare("UPDATE alerts SET delivery=? WHERE id=?").run(output.trim() || "Gửi thông báo thất bại", result.lastInsertRowid));
   child.stdin.end(JSON.stringify({
@@ -127,10 +145,8 @@ const staffById = async value => {
   return Number.isSafeInteger(id) && id > 0 ? await db.prepare('SELECT * FROM staff WHERE id=? AND active=TRUE').get(id) : null;
 };
 async function actorFor(req) {
-  const actor = await staffById(req.get('x-actor-id') || req.body?.actor_id);
+  const actor = await staffById(req.user?.staff_id);
   if (actor) return actor;
-  // Local compatibility mode keeps existing single-user installations usable.
-  if (process.env.NODE_ENV !== 'production') return await db.prepare("SELECT * FROM staff WHERE role='admin' AND active=TRUE ORDER BY id LIMIT 1").get();
   const error = Error('Cần phiên nhân sự hợp lệ'); error.status = 401; throw error;
 }
 function requireRole(actor, roles) {
@@ -141,7 +157,7 @@ async function audit(ticketId, action, detail = '', actor = 'Hệ thống') {
 }
 async function leastBusyAssignee(queue) {
   return await db.prepare(`SELECT s.* FROM staff s
-    LEFT JOIN tickets t ON t.assignee_id=s.id AND t.status IN ('open','in_progress','pending_approval','monitoring')
+    LEFT JOIN tickets t ON t.assignee_id=s.id AND t.status IN ('open','review_edit','approved','published')
     WHERE s.role=? AND s.active=TRUE GROUP BY s.id ORDER BY COUNT(t.id),s.id LIMIT 1`).get(queue);
 }
 async function createTicket({ brandId, postId, commentId, score, commentText, reengaged = false }) {
@@ -149,7 +165,7 @@ async function createTicket({ brandId, postId, commentId, score, commentText, re
   if (severity.level === 'low') return null;
   const existing = await db.prepare('SELECT * FROM tickets WHERE post_id=? AND comment_id=? ORDER BY id DESC LIMIT 1').get(postId, String(commentId));
   if (existing) {
-    if (reengaged && ['resolved','closed'].includes(existing.status)) {
+    if (reengaged && existing.status === 'closed') {
       const dueAt = new Date(Date.now() + severity.sla_minutes * 60000).toISOString();
       await db.transaction(async () => {
         // Preserve content and publication evidence, but retire approvals from
@@ -179,7 +195,7 @@ function defaultDrafts(brandName, subject) {
   ];
 }
 async function aiDrafts(ticket) {
-  const subject = ticket.comment_text || ticket.caption || 'phản ánh của khách hàng';
+  const subject = [ticket.alert_reason, ticket.comment_text || ticket.caption, ticket.resolution_note].filter(Boolean).join('\n') || 'phản ánh của khách hàng';
   const fallback = defaultDrafts(ticket.name, subject);
   if (!process.env.OPENAI_API_KEY) return { drafts: fallback, provider: 'template' };
   const prompt = `Bạn là trợ lý chăm sóc khủng hoảng thương hiệu. Hãy tạo CHÍNH XÁC JSON array gồm 3 câu trả lời tiếng Việt ngắn, không bịa thông tin: A lịch sự có giải pháp, B thấu hiểu mời inbox riêng, C thông báo đang xác minh. Tone: chân thành, lịch sự, xin lỗi trước. Thương hiệu: ${ticket.name}. Nội dung phản ánh: ${subject.slice(0, 2000)}.`;
@@ -197,9 +213,10 @@ async function aiDrafts(ticket) {
   }
 }
 async function escalateOverdueTickets() {
-  const rows = await all("SELECT t.*,b.name AS brand_name FROM tickets t JOIN brands b ON b.id=t.brand_id WHERE t.status IN ('open','in_progress','pending_approval','monitoring') AND t.escalated_at IS NULL AND t.due_at<?", now());
+  const rows = await all("SELECT t.*,b.name AS brand_name FROM tickets t JOIN brands b ON b.id=t.brand_id WHERE t.status IN ('open','review_edit','approved','published') AND t.escalated_at IS NULL AND t.due_at<?", now());
   for (const ticket of rows) {
-    const nextRole = ticket.queue === 'cskh' ? 'pr' : 'admin';
+    if (ticket.assignee_id && !(await db.prepare('SELECT active FROM staff WHERE id=?').get(ticket.assignee_id))?.active) continue;
+    const nextRole = 'admin';
     const manager = await leastBusyAssignee(nextRole);
     await db.prepare('UPDATE tickets SET escalated_at=?,assignee_id=?,queue=? WHERE id=?').run(now(), manager?.id || ticket.assignee_id, nextRole, ticket.id);
     await audit(ticket.id, 'escalated', `Quá SLA; chuyển cấp tới ${manager?.name || 'quản trị viên'}`);
@@ -213,12 +230,15 @@ app.get('/api/tickets', async (req, res) => {
   const rows = await all(`SELECT t.*,s.name AS assignee_name,p.caption,p.video_url,c.text AS comment_text,c.author AS comment_author,c.like_count
     FROM tickets t LEFT JOIN staff s ON s.id=t.assignee_id LEFT JOIN posts p ON p.id=t.post_id
     LEFT JOIN comments c ON c.post_id=t.post_id AND c.id=t.comment_id WHERE t.brand_id=? ORDER BY CASE WHEN t.escalated_at IS NOT NULL THEN 0 ELSE 1 END,t.created_at DESC`, brandId);
-  res.json(rows);
+  for (const ticket of rows) ticket.caption = ticket.caption || ticket.resolution_note;
+  res.json(req.user.role === 'admin' ? rows : rows.filter(t => req.user.staff_id && String(t.assignee_id) === String(req.user.staff_id)));
 });
 app.get('/api/tickets/:id', async (req, res) => {
   const ticket = await db.prepare(`SELECT t.*,s.name AS assignee_name,p.caption,p.video_url,c.text AS comment_text,c.author AS comment_author,c.like_count
     FROM tickets t LEFT JOIN staff s ON s.id=t.assignee_id LEFT JOIN posts p ON p.id=t.post_id LEFT JOIN comments c ON c.post_id=t.post_id AND c.id=t.comment_id WHERE t.id=?`).get(Number(req.params.id));
   if (!ticket) return res.sendStatus(404);
+  ticket.caption = ticket.caption || ticket.resolution_note;
+  if (ticket.alert_id) ticket.alert_reason = (await db.prepare('SELECT reason FROM alerts WHERE id=?').get(ticket.alert_id))?.reason;
   ticket.actions = await all('SELECT * FROM ticket_actions WHERE ticket_id=? ORDER BY created_at', ticket.id);
   ticket.responses = await all('SELECT * FROM ticket_responses WHERE ticket_id=? ORDER BY id DESC', ticket.id);
   res.json(ticket);
@@ -232,6 +252,7 @@ app.post('/api/tickets/:id/view', async (req, res) => {
 app.post('/api/tickets/:id/ai-drafts', async (req, res) => {
   const ticket = await db.prepare(`SELECT t.*,b.name,p.caption,c.text AS comment_text FROM tickets t JOIN brands b ON b.id=t.brand_id LEFT JOIN posts p ON p.id=t.post_id LEFT JOIN comments c ON c.post_id=t.post_id AND c.id=t.comment_id WHERE t.id=?`).get(Number(req.params.id));
   if (!ticket) return res.sendStatus(404);
+  if (ticket.alert_id) ticket.alert_reason = (await db.prepare('SELECT reason FROM alerts WHERE id=?').get(ticket.alert_id))?.reason;
   const result = await aiDrafts(ticket);
   await audit(ticket.id, 'ai_drafts_generated', `Đã tạo 3 phương án phản hồi (${result.provider}); cần nhân sự duyệt trước khi gửi`);
   res.json({ ...result, disclaimer: 'Bản nháp do trợ lý tạo; cần được nhân sự kiểm tra và duyệt trước khi phản hồi.' });
@@ -243,23 +264,27 @@ app.post('/api/tickets/:id/responses', async (req, res) => {
   if (!ticket) return res.sendStatus(404);
   try {
     const actor = await actorFor(req);
-    requireRole(actor, ['cskh', 'pr', 'admin']);
-    if (ticket.assignee_id && ticket.assignee_id !== actor.id && !['pr','admin'].includes(actor.role)) throw Object.assign(Error('Chỉ người được phân công mới có thể soạn phản hồi'), { status: 403 });
+    requireRole(actor, ['cskh', 'admin']);
+    if (actor.role === 'cskh' && (!req.body.reviewed || content !== ticket.employee_draft || !ticket.draft_reviewed)) return res.status(400).json({ error: 'Hãy lưu và duyệt bản nháp trước khi gửi admin.' });
+    if (ticket.status === 'review_edit') return res.status(409).json({ error: 'Ticket đã gửi và đang chờ admin duyệt.' });
+    if (ticket.status === 'closed') return res.status(409).json({ error: 'Ticket đã hoàn tất, không thể gửi thêm phản hồi.' });
+    if (ticket.assignee_id && ticket.assignee_id !== actor.id && actor.role !== 'admin') throw Object.assign(Error('Chỉ người được phân công mới có thể soạn phản hồi'), { status: 403 });
     if (typeof content !== 'string' || !content.trim() || content.length > 5000) return res.status(400).json({ error: 'Nội dung phản hồi không hợp lệ' });
     const result = await db.prepare('INSERT INTO ticket_responses(ticket_id,content,status,approved_by,approved_at) VALUES(?,?,?,?,?)').run(ticket.id, content.trim(), 'pending_approval', actor.name, now());
-    await db.prepare("UPDATE tickets SET status='pending_approval',accepted_at=? WHERE id=?").run(ticket.accepted_at || now(), ticket.id);
-    await audit(ticket.id, 'response_submitted', 'Đã gửi phản hồi chờ PR/Admin duyệt', actor.name);
+    await db.prepare("UPDATE tickets SET status='review_edit',accepted_at=? WHERE id=?").run(ticket.accepted_at || now(), ticket.id);
+    await audit(ticket.id, 'response_submitted', 'Đã gửi phản hồi chờ Admin duyệt', actor.name);
     res.status(201).json({ id: result.lastInsertRowid, status: 'pending_approval' });
   } catch (e) { res.status(e.status || 403).json({ error: e.message }); }
 });
 app.patch('/api/tickets/:id/responses/:responseId/approve', async (req, res) => {
   const response = await db.prepare('SELECT * FROM ticket_responses WHERE id=? AND ticket_id=?').get(Number(req.params.responseId), Number(req.params.id));
   if (!response) return res.sendStatus(404);
-  try { const actor = await actorFor(req); requireRole(actor, ['pr', 'admin']);
+  try {
+    const actor = await actorFor(req); requireRole(actor, ['cskh', 'admin']);
     if (response.status !== 'pending_approval') return res.status(409).json({ error: 'Phản hồi không ở trạng thái chờ duyệt' });
     await db.prepare("UPDATE ticket_responses SET status='approved',approved_by=?,approved_at=? WHERE id=?").run(actor.name, now(), response.id);
-    await db.prepare("UPDATE tickets SET status='in_progress' WHERE id=?").run(Number(req.params.id));
-    await audit(Number(req.params.id), 'response_approved', 'PR/Admin đã duyệt nội dung phản hồi', actor.name); res.json({ ok: true });
+    await db.prepare("UPDATE tickets SET status='approved' WHERE id=?").run(Number(req.params.id));
+    await audit(Number(req.params.id), 'response_approved', 'Admin đã duyệt nội dung phản hồi', actor.name); res.json({ ok: true });
   } catch (e) { res.status(e.status || 403).json({ error: e.message }); }
 });
 app.post('/api/tickets/:id/responses/:responseId/publish', async (req, res) => {
@@ -267,9 +292,9 @@ app.post('/api/tickets/:id/responses/:responseId/publish', async (req, res) => {
   const response = await db.prepare('SELECT * FROM ticket_responses WHERE id=? AND ticket_id=?').get(Number(req.params.responseId), Number(req.params.id));
   const { mode = 'manual', published_url = '' } = req.body;
   if (!ticket || !response) return res.sendStatus(404);
-  if (!['approved','published'].includes(response.status)) return res.status(409).json({ error: 'Phản hồi thuộc vòng xử lý cũ. Hãy duyệt phản hồi mới trước khi phát hành.' });
-  if (!['manual','api'].includes(mode) || typeof published_url !== 'string' || published_url.length > 1000) return res.status(400).json({ error: 'Dữ liệu phát hành không hợp lệ' });
-  let actor; try { actor = await actorFor(req); requireRole(actor, ['pr', 'admin']); } catch (e) { return res.status(e.status || 403).json({ error: e.message }); }
+  if (!['approved', 'published'].includes(response.status)) return res.status(409).json({ error: 'Phản hồi thuộc vòng xử lý cũ. Hãy duyệt phản hồi mới trước khi phát hành.' });
+  if (!['manual', 'api'].includes(mode) || typeof published_url !== 'string' || published_url.length > 1000) return res.status(400).json({ error: 'Dữ liệu phát hành không hợp lệ' });
+    let actor; try { actor = await actorFor(req); requireRole(actor, ['cskh', 'admin']); } catch (e) { return res.status(e.status || 403).json({ error: e.message }); }
   if (mode === 'manual' && published_url && !/^https:\/\//.test(published_url)) return res.status(400).json({ error: 'Link minh chứng phải dùng HTTPS' });
   if (mode === 'api') {
     if (!process.env.PUBLISH_WEBHOOK_URL) return res.status(409).json({ error: 'Chưa cấu hình PUBLISH_WEBHOOK_URL cho chế độ API' });
@@ -277,7 +302,7 @@ app.post('/api/tickets/:id/responses/:responseId/publish', async (req, res) => {
     if (!outgoing.ok) return res.status(502).json({ error: 'Kênh phát hành không phản hồi thành công' });
   }
   await db.prepare('UPDATE ticket_responses SET status=?,published_at=?,publish_mode=?,published_url=? WHERE id=?').run('published', now(), mode, published_url || null, response.id);
-  await db.prepare("UPDATE tickets SET status='resolved',resolved_at=? WHERE id=?").run(now(), ticket.id);
+  await db.prepare("UPDATE tickets SET status='published',resolved_at=NULL WHERE id=?").run(ticket.id);
   await audit(ticket.id, 'response_published', mode === 'api' ? 'Đã gửi phản hồi qua API' : `Đã ghi nhận phát hành thủ công${published_url ? `: ${published_url}` : ''}`, actor.name);
   res.json({ ok: true });
 });
@@ -285,17 +310,17 @@ app.patch('/api/tickets/:id', async (req, res) => {
   const ticket = await db.prepare('SELECT * FROM tickets WHERE id=?').get(Number(req.params.id));
   if (!ticket) return res.sendStatus(404);
   const { status, note = '' } = req.body;
-  if (!['open','in_progress','monitoring','resolved','closed'].includes(status) || typeof note !== 'string' || note.length > 5000) return res.status(400).json({ error: 'Dữ liệu cập nhật ticket không hợp lệ' });
-  let actor; try { actor = await actorFor(req); } catch(e) { return res.status(e.status || 401).json({ error:e.message }); }
-  const transitions = { open: ['in_progress','monitoring'], in_progress: ['monitoring','pending_approval'], pending_approval: ['in_progress'], monitoring: ['in_progress'], resolved: ['closed'], closed: [] };
+  if (!['open', 'review_edit', 'approved', 'published', 'closed'].includes(status) || typeof note !== 'string' || note.length > 5000) return res.status(400).json({ error: 'Dữ liệu cập nhật ticket không hợp lệ' });
+  let actor; try { actor = await actorFor(req); } catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
+  const transitions = { open: ['review_edit'], review_edit: ['approved'], approved: ['published'], published: ['closed'], closed: [] };
   if (!(transitions[ticket.status] || []).includes(status)) return res.status(409).json({ error: `Không thể chuyển từ ${ticket.status} sang ${status}` });
-  if (status === 'closed') requireRole(actor, ticket.severity === 'critical' ? ['pr','admin'] : ['cskh','pr','admin']);
-  else if (ticket.assignee_id && ticket.assignee_id !== actor.id && !['pr','admin'].includes(actor.role)) return res.status(403).json({ error:'Chỉ người được phân công hoặc quản lý được cập nhật ticket' });
+  if (status === 'closed') requireRole(actor, ['cskh', 'admin']);
+  else if (ticket.assignee_id && ticket.assignee_id !== actor.id && actor.role !== 'admin') return res.status(403).json({ error: 'Chỉ người được phân công hoặc quản lý được cập nhật ticket' });
   if (status === 'closed' && !(await db.prepare("SELECT id FROM ticket_responses WHERE ticket_id=? AND status='published'").get(ticket.id))) return res.status(409).json({ error: 'Cần phát hành phản hồi trước khi đóng ticket' });
   const acceptedAt = ticket.accepted_at || now();
-  const resolvedAt = ['resolved','closed'].includes(status) ? now() : null;
+  const resolvedAt = status === 'closed' ? now() : null;
   await db.prepare('UPDATE tickets SET status=?,accepted_at=?,resolved_at=?,resolution_note=? WHERE id=?').run(status, acceptedAt, resolvedAt, note, ticket.id);
-  await audit(ticket.id, ['resolved','closed'].includes(status) ? status : status === 'monitoring' ? 'monitoring' : 'accepted', note || `Chuyển trạng thái ${status}`, actor.name);
+  await audit(ticket.id, status, note || `Chuyển trạng thái ${status}`, actor.name);
   res.json({ ok: true });
 });
 app.get('/api/analytics/sla', async (req, res) => {
@@ -329,7 +354,9 @@ app.patch("/api/brands/:id/channels", async (req, res) => {
   if (typeof email !== "string" || email.length > 254 || email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof telegram !== "string" || telegram && !/^-?\d{1,30}$/.test(telegram)) return res.status(400).json({
     error: "Email hoặc Telegram Chat ID không hợp lệ"
   });
-  await db.prepare("UPDATE brands SET email=?,telegram=? WHERE id=?").run(email, telegram, Number(req.params.id));
+  const current = await brand(req.params.id);
+  if (!current) return res.sendStatus(404);
+  await db.prepare("UPDATE brands SET email=?,telegram=? WHERE id=?").run(email, telegram, current.id);
   res.json({
     ok: true
   });
@@ -340,7 +367,7 @@ app.get("/api/health", async (req, res) => {
     nlp = (await fetch(`${process.env.NLP_URL || "http://127.0.0.1:8001"}/health`, {
       signal: AbortSignal.timeout(1500)
     })).ok;
-  } catch {}
+  } catch { }
   await db.prepare('SELECT 1').get();
   res.json({
     api: true,
@@ -358,7 +385,7 @@ app.post("/api/brands", async (req, res) => {
   if (typeof name !== "string" || !name.trim() || name.length > 100 || typeof keywords !== "string" || !keywords.trim() || keywords.length > 500 || !Number.isFinite(threshold) || threshold < 1 || threshold > 100) return res.status(400).json({
     error: "Vui lòng kiểm tra tên, từ khóa và ngưỡng 1–100%"
   });
-  const r = await db.prepare("INSERT INTO brands(name,keywords,threshold) VALUES(?,?,?)").run(name.trim(), keywords.trim(), threshold);
+  const r = await db.prepare("INSERT INTO brands(name,slug,keywords,threshold) VALUES(?,?,?,?)").run(name.trim(), await uniqueBrandSlug(name.trim()), keywords.trim(), threshold);
   res.status(201).json(await brand(r.lastInsertRowid));
 });
 app.patch("/api/brands/:id", async (req, res) => {
@@ -367,14 +394,35 @@ app.patch("/api/brands/:id", async (req, res) => {
     keywords,
     facebook_page_id = ''
   } = req.body;
-  if (!(await brand(req.params.id))) return res.sendStatus(404);
+  const current = await brand(req.params.id);
+  if (!current) return res.sendStatus(404);
   if (!Number.isFinite(threshold) || threshold < 1 || threshold > 100 || typeof keywords !== "string" || !keywords.trim() || keywords.length > 500 || !validateFacebookPageId(facebook_page_id)) return res.status(400).json({
     error: "Cấu hình không hợp lệ"
   });
-  await db.prepare("UPDATE brands SET threshold=?,keywords=?,facebook_page_id=? WHERE id=?").run(threshold, keywords, facebook_page_id, Number(req.params.id));
+  await db.prepare("UPDATE brands SET threshold=?,keywords=?,facebook_page_id=? WHERE id=?").run(threshold, keywords, facebook_page_id, current.id);
   res.json({
     ok: true
   });
+});
+app.get('/api/reports/daily', async (req, res) => {
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Chỉ quản trị viên được xuất báo cáo.' });
+  const { date, source } = req.query;
+  const start = new Date(date + 'T00:00:00+07:00');
+  if (!Number.isFinite(start.getTime()) || start.toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }) !== date ||
+      !['live', 'facebook', 'demo'].includes(source)) {
+    return res.status(400).json({ error: 'Ngày hoặc nguồn báo cáo không hợp lệ.' });
+  }
+  const selected = await brand(Number(req.query.brand));
+  if (!selected) return res.status(404).json({ error: 'Không tìm thấy thương hiệu.' });
+  const end = new Date(start.getTime() + 86400000);
+  const params = [selected.id, start.toISOString(), end.toISOString(), source === 'demo' ? 'demo' : 'live'];
+  let sql = 'SELECT created_at, caption, author, views, sentiment, video_url FROM posts WHERE brand_id=? AND created_at>=? AND created_at<? AND source=?';
+  if (source !== 'demo') {
+    sql += " AND COALESCE(platform,'tiktok')=?";
+    params.push(source === 'facebook' ? 'facebook' : 'tiktok');
+  }
+  const posts = await all(sql + ' ORDER BY created_at, id', ...params);
+  res.json({ brand: selected.name, posts });
 });
 app.get("/api/dashboard", async (req, res) => {
   const id = Number(req.query.brand || 1);
@@ -401,59 +449,59 @@ app.patch("/api/alerts/:id", async (req, res) => {
 app.post("/api/ingest", async (req, res) => {
   try {
     await crawlData.exclusive(async () => {
-    if (process.env.INGEST_TOKEN && req.headers.authorization !== `Bearer ${process.env.INGEST_TOKEN}`) return res.sendStatus(401);
-    const {
-      brand_id,
-      posts
-    } = req.body;
-    if (!(await brand(brand_id)) || !Array.isArray(posts) || posts.length > 30) throw new Error("Thương hiệu hoặc danh sách bài không hợp lệ");
-    posts.forEach(validatePost);
-    const jobId = await crawlData.validateIngest(req.body.job_id, brand_id);
-    let saved = 0;
-    for (const p of posts) {
-      const previous = await db.prepare("SELECT * FROM posts WHERE brand_id=? AND video_id=?").get(brand_id, p.video_id);
-      const comments = p.comments || [];
-      const results = await analyze([p.caption, ...comments.map(c => c.text)]);
-      let savedPostId;
-      await db.transaction(async () => {
-        const r = await db.prepare("INSERT INTO posts(video_id,brand_id,caption,author,views,likes,comment_count,video_url,sentiment,score,created_at,source,platform) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(video_id,brand_id) DO UPDATE SET views=COALESCE(excluded.views,posts.views),likes=COALESCE(excluded.likes,posts.likes),comment_count=COALESCE(excluded.comment_count,posts.comment_count),caption=excluded.caption,sentiment=excluded.sentiment,score=excluded.score,platform=excluded.platform RETURNING id").get(p.video_id, brand_id, p.caption, p.author || "", p.views ?? null, p.likes ?? null, p.comment_count ?? null, p.video_url, results[0].sentiment, results[0].score, new Date().toISOString(), "live", p.platform || 'tiktok');
-        savedPostId = r.id;
-        await crawlData.recordPost(jobId,r.id,Boolean(previous));
-        const oldComments = await db.prepare('SELECT id,like_count FROM comments WHERE post_id=?').all(r.id);
-        const existingComments = new Set(oldComments.map(c=>String(c.id)));
-        p._previousCommentLikes = Object.fromEntries(oldComments.map(c => [String(c.id), Number(c.like_count) || 0]));
+      if (process.env.INGEST_TOKEN && req.headers.authorization !== `Bearer ${process.env.INGEST_TOKEN}`) return res.sendStatus(401);
+      const {
+        brand_id,
+        posts
+      } = req.body;
+      if (!(await brand(brand_id)) || !Array.isArray(posts) || posts.length > 30) throw new Error("Thương hiệu hoặc danh sách bài không hợp lệ");
+      posts.forEach(validatePost);
+      const jobId = await crawlData.validateIngest(req.body.job_id, brand_id);
+      let saved = 0;
+      for (const p of posts) {
+        const previous = await db.prepare("SELECT * FROM posts WHERE brand_id=? AND video_id=?").get(brand_id, p.video_id);
+        const comments = p.comments || [];
+        const results = await analyze([p.caption, ...comments.map(c => c.text)]);
+        let savedPostId;
+        await db.transaction(async () => {
+          const r = await db.prepare("INSERT INTO posts(video_id,brand_id,caption,author,views,likes,comment_count,video_url,sentiment,score,created_at,source,platform) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(video_id,brand_id) DO UPDATE SET views=COALESCE(excluded.views,posts.views),likes=COALESCE(excluded.likes,posts.likes),comment_count=COALESCE(excluded.comment_count,posts.comment_count),caption=excluded.caption,sentiment=excluded.sentiment,score=excluded.score,platform=excluded.platform RETURNING id").get(p.video_id, brand_id, p.caption, p.author || "", p.views ?? null, p.likes ?? null, p.comment_count ?? null, p.video_url, results[0].sentiment, results[0].score, new Date().toISOString(), "live", p.platform || 'tiktok');
+          savedPostId = r.id;
+          await crawlData.recordPost(jobId, r.id, Boolean(previous));
+          const oldComments = await db.prepare('SELECT id,like_count FROM comments WHERE post_id=?').all(r.id);
+          const existingComments = new Set(oldComments.map(c => String(c.id)));
+          p._previousCommentLikes = Object.fromEntries(oldComments.map(c => [String(c.id), Number(c.like_count) || 0]));
+          for (let i = 0; i < comments.length; i++) {
+            const c = comments[i],
+              a = results[i + 1];
+            await db.prepare("INSERT INTO comments(id,post_id,text,author,sentiment,score,topic,toxicity_score,confidence,analysis_evidence,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id,post_id) DO UPDATE SET text=excluded.text,sentiment=excluded.sentiment,score=excluded.score,topic=excluded.topic,toxicity_score=excluded.toxicity_score,confidence=excluded.confidence,analysis_evidence=excluded.analysis_evidence").run(String(c.id), r.id, c.text, c.author || "", a.sentiment, a.score, a.topic || 'other', a.toxicity_score || 0, a.confidence || 0, JSON.stringify(a.evidence || {}), new Date().toISOString());
+            await db.prepare('UPDATE comments SET author_nickname=?,parent_id=?,like_count=?,published_at=? WHERE id=? AND post_id=?').run(c.author_nickname || null, c.parent_id || null, c.like_count ?? null, c.published_at || null, String(c.id), r.id);
+            await crawlData.recordComment(jobId, r.id, String(c.id), existingComments.has(String(c.id)));
+            existingComments.add(String(c.id));
+          }
+          await db.prepare("UPDATE posts SET observed_at=? WHERE id=?").run(new Date().toISOString(), r.id);
+          await db.prepare('UPDATE posts SET published_at=COALESCE(?,published_at),collection_method=COALESCE(?,collection_method),evidence_sha256=COALESCE(?,evidence_sha256) WHERE id=?').run(p.published_at || null, p.collection_method || null, p.evidence_sha256 || null, r.id);
+          await db.prepare('UPDATE posts SET author_nickname=?,hashtags=?,shares=COALESCE(?,shares),saves=COALESCE(?,saves),comment_status=?,discovery_keyword=? WHERE id=?').run(p.author_nickname || null, JSON.stringify(p.hashtags || []), p.shares ?? null, p.saves ?? null, p.comment_status || null, p.discovery_keyword || null, r.id);
+        });
         for (let i = 0; i < comments.length; i++) {
-          const c = comments[i],
-            a = results[i + 1];
-          await db.prepare("INSERT INTO comments(id,post_id,text,author,sentiment,score,topic,toxicity_score,confidence,analysis_evidence,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id,post_id) DO UPDATE SET text=excluded.text,sentiment=excluded.sentiment,score=excluded.score,topic=excluded.topic,toxicity_score=excluded.toxicity_score,confidence=excluded.confidence,analysis_evidence=excluded.analysis_evidence").run(String(c.id), r.id, c.text, c.author || "", a.sentiment, a.score, a.topic || 'other', a.toxicity_score || 0, a.confidence || 0, JSON.stringify(a.evidence || {}), new Date().toISOString());
-          await db.prepare('UPDATE comments SET author_nickname=?,parent_id=?,like_count=?,published_at=? WHERE id=? AND post_id=?').run(c.author_nickname || null, c.parent_id || null, c.like_count ?? null, c.published_at || null, String(c.id), r.id);
-          await crawlData.recordComment(jobId,r.id,String(c.id),existingComments.has(String(c.id)));
-          existingComments.add(String(c.id));
+          const analysis = results[i + 1];
+          const before = p._previousCommentLikes?.[String(comments[i].id)] || 0;
+          const after = Number(comments[i].like_count) || 0;
+          const elapsed = previous?.observed_at ? Date.now() - Date.parse(previous.observed_at) : Infinity;
+          const velocity_score = elapsed > 0 && elapsed <= 3600000 ? Math.min(1, Math.max(0, after - before) / 50) : 0;
+          const score = riskScore({ sentiment: analysis.sentiment, score: analysis.score, like_count: after, toxicity_score: analysis.toxicity_score, velocity_score, topic: analysis.topic });
+          const reengaged = after >= Math.max(50, before * 2) && after - before >= 20;
+          await createTicket({ brandId: brand_id, postId: savedPostId, commentId: comments[i].id, score, commentText: comments[i].text, reengaged });
         }
-        await db.prepare("UPDATE posts SET observed_at=? WHERE id=?").run(new Date().toISOString(), r.id);
-        await db.prepare('UPDATE posts SET published_at=COALESCE(?,published_at),collection_method=COALESCE(?,collection_method),evidence_sha256=COALESCE(?,evidence_sha256) WHERE id=?').run(p.published_at || null, p.collection_method || null, p.evidence_sha256 || null, r.id);
-        await db.prepare('UPDATE posts SET author_nickname=?,hashtags=?,shares=COALESCE(?,shares),saves=COALESCE(?,saves),comment_status=?,discovery_keyword=? WHERE id=?').run(p.author_nickname || null, JSON.stringify(p.hashtags || []), p.shares ?? null, p.saves ?? null, p.comment_status || null, p.discovery_keyword || null, r.id);
-      });
-      for (let i = 0; i < comments.length; i++) {
-        const analysis = results[i + 1];
-        const before = p._previousCommentLikes?.[String(comments[i].id)] || 0;
-        const after = Number(comments[i].like_count) || 0;
-        const elapsed = previous?.observed_at ? Date.now() - Date.parse(previous.observed_at) : Infinity;
-        const velocity_score = elapsed > 0 && elapsed <= 3600000 ? Math.min(1, Math.max(0, after - before) / 50) : 0;
-        const score = riskScore({ sentiment: analysis.sentiment, score: analysis.score, like_count: after, toxicity_score: analysis.toxicity_score, velocity_score, topic: analysis.topic });
-        const reengaged = after >= Math.max(50, before * 2) && after - before >= 20;
-        await createTicket({ brandId: brand_id, postId: savedPostId, commentId: comments[i].id, score, commentText: comments[i].text, reengaged });
+        saved++;
+        if (viralSpike(previous, {
+          ...p,
+          sentiment: results[0].sentiment
+        })) await raiseAlert(brand_id, `Bài ${p.video_id} tiêu cực: tương tác tăng ít nhất gấp đôi (+100 trở lên) giữa hai lần thu thập trong 1 giờ`);
       }
-      saved++;
-      if (viralSpike(previous, {
-        ...p,
-        sentiment: results[0].sentiment
-      })) await raiseAlert(brand_id, `Bài ${p.video_id} tiêu cực: tương tác tăng ít nhất gấp đôi (+100 trở lên) giữa hai lần thu thập trong 1 giờ`);
-    }
-    await evaluate(brand_id);
-    res.json({
-      saved
-    });
+      await evaluate(brand_id);
+      res.json({
+        saved
+      });
     });
   } catch (e) {
     res.status(400).json({

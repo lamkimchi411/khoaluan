@@ -1,0 +1,647 @@
+{
+  "_type": "Project",
+  "_id": "8c298e981eaa4662873577840ef2c628",
+  "name": "Nghiệp vụ giám sát thương hiệu và xử lý phản hồi",
+  "ownedElements": [
+    {
+      "_type": "UMLModel",
+      "_id": "0792eb6b7ad94851b45c7b644674fd00",
+      "name": "Mô hình nghiệp vụ",
+      "_parent": {
+        "$ref": "8c298e981eaa4662873577840ef2c628"
+      },
+      "ownedElements": [
+        {
+          "_type": "UMLUseCaseDiagram",
+          "_id": "853e797f373242a9a5db6526550a005b",
+          "name": "Nghiệp vụ giám sát thương hiệu và xử lý phản hồi",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          },
+          "ownedViews": [
+            {
+              "_type": "UMLUseCaseSubjectView",
+              "_id": "b0b693f2c24245bc802f6230b31b4791",
+              "model": {
+                "$ref": "b4589609c0344677a61e2740ed76d6d2"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 160,
+              "top": 20,
+              "width": 800,
+              "height": 540
+            },
+            {
+              "_type": "UMLActorView",
+              "_id": "6d0053f4ecf64ff090a17fc387bdd15a",
+              "model": {
+                "$ref": "877b0161d62e4fb18a843f16117baafe"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 20,
+              "top": 207,
+              "width": 110,
+              "height": 120
+            },
+            {
+              "_type": "UMLActorView",
+              "_id": "0f9f0909f19a4ec898d415d1fd9b7ff6",
+              "model": {
+                "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 990,
+              "top": 207,
+              "width": 110,
+              "height": 120
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "51dd4facfb024b6990239b152817b3a9",
+              "model": {
+                "$ref": "02c6cd2dd3664b0589956414602140fb"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 406,
+              "top": 87,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "6bcc00f6c831434ba4a1cb9691d1ead0",
+              "model": {
+                "$ref": "ed07516728e04997a9a54683713930be"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "6d0053f4ecf64ff090a17fc387bdd15a"
+              },
+              "head": {
+                "$ref": "51dd4facfb024b6990239b152817b3a9"
+              },
+              "points": "98:252;406:115"
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "a19cbf9ea8444a5e821100cc44b00a74",
+              "model": {
+                "$ref": "132dcbfa518c4563a5cd1fa41bf0ec08"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "0f9f0909f19a4ec898d415d1fd9b7ff6"
+              },
+              "head": {
+                "$ref": "51dd4facfb024b6990239b152817b3a9"
+              },
+              "points": "1022:252;714:115"
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "dd5f31ef92d8410e80c15552b74a1eb2",
+              "model": {
+                "$ref": "a5628a55a67743b78280afc3be15a2ef"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 406,
+              "top": 172,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "3fb68fe7718a4e1a88a8ccb3b091f55f",
+              "model": {
+                "$ref": "685e8cacdf9945f68b297a75d06ace2e"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "6d0053f4ecf64ff090a17fc387bdd15a"
+              },
+              "head": {
+                "$ref": "dd5f31ef92d8410e80c15552b74a1eb2"
+              },
+              "points": "98:252;406:200"
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "aafa6d10f221462686509bd9aaff8e3e",
+              "model": {
+                "$ref": "4b678bfd44aa42c6a342ebb676b629f9"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "0f9f0909f19a4ec898d415d1fd9b7ff6"
+              },
+              "head": {
+                "$ref": "dd5f31ef92d8410e80c15552b74a1eb2"
+              },
+              "points": "1022:252;714:200"
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "ccd8006c6d1b4d219892df7c73dfa427",
+              "model": {
+                "$ref": "3c3665c62dfb4d4ebe3b504aa812fa6c"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 211,
+              "top": 277,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "14ddebbe718e4371b93a5d1e4d99e135",
+              "model": {
+                "$ref": "c153ef3740404260a610343d16e25033"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "6d0053f4ecf64ff090a17fc387bdd15a"
+              },
+              "head": {
+                "$ref": "ccd8006c6d1b4d219892df7c73dfa427"
+              },
+              "points": "98:252;211:305"
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "1d7f1b8a327c4e9e9d813657ebc659a6",
+              "model": {
+                "$ref": "bd95b05f9b174841986e53746d3150cc"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 601,
+              "top": 277,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "5521e4b822d543a2839d5a56d2d8d523",
+              "model": {
+                "$ref": "115dbb09aa2e48928b96168b338c93d2"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "0f9f0909f19a4ec898d415d1fd9b7ff6"
+              },
+              "head": {
+                "$ref": "1d7f1b8a327c4e9e9d813657ebc659a6"
+              },
+              "points": "1022:252;909:305"
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "f51ee6dbf4bf4babb7d5be2b10816b88",
+              "model": {
+                "$ref": "80eac89ba48a4eb2ab705dbbc71b86c5"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 211,
+              "top": 372,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "896440a677cc4aec8d88a6bce4470a02",
+              "model": {
+                "$ref": "c5f187b9e51741a3b485455992bc44ee"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "6d0053f4ecf64ff090a17fc387bdd15a"
+              },
+              "head": {
+                "$ref": "f51ee6dbf4bf4babb7d5be2b10816b88"
+              },
+              "points": "98:252;211:400"
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "50f3a48576d146dca2c4f285ff85c5ea",
+              "model": {
+                "$ref": "106c0a93ffa549699c75c2857117ec22"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 601,
+              "top": 372,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "1e98cca5899642ab94bd6ff6b008972f",
+              "model": {
+                "$ref": "be665f7cde55412591d0e2196cb3d91e"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "0f9f0909f19a4ec898d415d1fd9b7ff6"
+              },
+              "head": {
+                "$ref": "50f3a48576d146dca2c4f285ff85c5ea"
+              },
+              "points": "1022:252;909:400"
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "3a04b276656b481a9aea95f94ad5aa29",
+              "model": {
+                "$ref": "5f6f37790cc84324a75f0858efc77606"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "left": 211,
+              "top": 467,
+              "width": 308,
+              "height": 56
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "6b0d9838fef941a78bd305d6922be144",
+              "model": {
+                "$ref": "8e493cc6caeb4ef5b8179906c77bbd78"
+              },
+              "_parent": {
+                "$ref": "853e797f373242a9a5db6526550a005b"
+              },
+              "tail": {
+                "$ref": "6d0053f4ecf64ff090a17fc387bdd15a"
+              },
+              "head": {
+                "$ref": "3a04b276656b481a9aea95f94ad5aa29"
+              },
+              "points": "98:252;211:495"
+            }
+          ]
+        },
+        {
+          "_type": "UMLUseCaseSubject",
+          "_id": "b4589609c0344677a61e2740ed76d6d2",
+          "name": "Nghiệp vụ giám sát thương hiệu và xử lý phản hồi",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLActor",
+          "_id": "877b0161d62e4fb18a843f16117baafe",
+          "name": "Quản lý",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          },
+          "ownedElements": [
+            {
+              "_type": "UMLAssociation",
+              "_id": "ed07516728e04997a9a54683713930be",
+              "_parent": {
+                "$ref": "877b0161d62e4fb18a843f16117baafe"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "a622f0a6174046cc83f2cbe9b8a1269b",
+                "reference": {
+                  "$ref": "877b0161d62e4fb18a843f16117baafe"
+                },
+                "_parent": {
+                  "$ref": "ed07516728e04997a9a54683713930be"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "34adadc8698c4121a5fede5908230df5",
+                "reference": {
+                  "$ref": "02c6cd2dd3664b0589956414602140fb"
+                },
+                "_parent": {
+                  "$ref": "ed07516728e04997a9a54683713930be"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "685e8cacdf9945f68b297a75d06ace2e",
+              "_parent": {
+                "$ref": "877b0161d62e4fb18a843f16117baafe"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "86b0303a8ae9409192383f20751c590c",
+                "reference": {
+                  "$ref": "877b0161d62e4fb18a843f16117baafe"
+                },
+                "_parent": {
+                  "$ref": "685e8cacdf9945f68b297a75d06ace2e"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "f348428da7de4a01999da179749e18a3",
+                "reference": {
+                  "$ref": "a5628a55a67743b78280afc3be15a2ef"
+                },
+                "_parent": {
+                  "$ref": "685e8cacdf9945f68b297a75d06ace2e"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "c153ef3740404260a610343d16e25033",
+              "_parent": {
+                "$ref": "877b0161d62e4fb18a843f16117baafe"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "dc560db32a6345d38c37283f9929c1fd",
+                "reference": {
+                  "$ref": "877b0161d62e4fb18a843f16117baafe"
+                },
+                "_parent": {
+                  "$ref": "c153ef3740404260a610343d16e25033"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "03a8cd5312d64eea9d752787d1ad3249",
+                "reference": {
+                  "$ref": "3c3665c62dfb4d4ebe3b504aa812fa6c"
+                },
+                "_parent": {
+                  "$ref": "c153ef3740404260a610343d16e25033"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "c5f187b9e51741a3b485455992bc44ee",
+              "_parent": {
+                "$ref": "877b0161d62e4fb18a843f16117baafe"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "63bd73d6aecd4af3ace340e2b84d4483",
+                "reference": {
+                  "$ref": "877b0161d62e4fb18a843f16117baafe"
+                },
+                "_parent": {
+                  "$ref": "c5f187b9e51741a3b485455992bc44ee"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "e6f19a96425a4c599e84b512e538321d",
+                "reference": {
+                  "$ref": "80eac89ba48a4eb2ab705dbbc71b86c5"
+                },
+                "_parent": {
+                  "$ref": "c5f187b9e51741a3b485455992bc44ee"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "8e493cc6caeb4ef5b8179906c77bbd78",
+              "_parent": {
+                "$ref": "877b0161d62e4fb18a843f16117baafe"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "3fc4918369d4408586d2efdb28e43867",
+                "reference": {
+                  "$ref": "877b0161d62e4fb18a843f16117baafe"
+                },
+                "_parent": {
+                  "$ref": "8e493cc6caeb4ef5b8179906c77bbd78"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "88e81c20e261497a9c9725acae28e482",
+                "reference": {
+                  "$ref": "5f6f37790cc84324a75f0858efc77606"
+                },
+                "_parent": {
+                  "$ref": "8e493cc6caeb4ef5b8179906c77bbd78"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "_type": "UMLActor",
+          "_id": "c72e3193ed7e48bf893ce18600ef1288",
+          "name": "Nhân viên",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          },
+          "ownedElements": [
+            {
+              "_type": "UMLAssociation",
+              "_id": "132dcbfa518c4563a5cd1fa41bf0ec08",
+              "_parent": {
+                "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "747017c112004c0b8ac1b4a3f8dd4a23",
+                "reference": {
+                  "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+                },
+                "_parent": {
+                  "$ref": "132dcbfa518c4563a5cd1fa41bf0ec08"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "000ad16d86b44b63aa470149681d3621",
+                "reference": {
+                  "$ref": "02c6cd2dd3664b0589956414602140fb"
+                },
+                "_parent": {
+                  "$ref": "132dcbfa518c4563a5cd1fa41bf0ec08"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "4b678bfd44aa42c6a342ebb676b629f9",
+              "_parent": {
+                "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "9b46434df5ac44a299721f0412ec1ab9",
+                "reference": {
+                  "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+                },
+                "_parent": {
+                  "$ref": "4b678bfd44aa42c6a342ebb676b629f9"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "b952a134d22e4674b146c1c800f017fa",
+                "reference": {
+                  "$ref": "a5628a55a67743b78280afc3be15a2ef"
+                },
+                "_parent": {
+                  "$ref": "4b678bfd44aa42c6a342ebb676b629f9"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "115dbb09aa2e48928b96168b338c93d2",
+              "_parent": {
+                "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "3b085725b7934b7d9b6ea3ef68f7647c",
+                "reference": {
+                  "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+                },
+                "_parent": {
+                  "$ref": "115dbb09aa2e48928b96168b338c93d2"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "a34abe2ba2b441eda75ee057dbe407be",
+                "reference": {
+                  "$ref": "bd95b05f9b174841986e53746d3150cc"
+                },
+                "_parent": {
+                  "$ref": "115dbb09aa2e48928b96168b338c93d2"
+                }
+              }
+            },
+            {
+              "_type": "UMLAssociation",
+              "_id": "be665f7cde55412591d0e2196cb3d91e",
+              "_parent": {
+                "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+              },
+              "end1": {
+                "_type": "UMLAssociationEnd",
+                "_id": "796751cbf2924573b72fe7335340ac96",
+                "reference": {
+                  "$ref": "c72e3193ed7e48bf893ce18600ef1288"
+                },
+                "_parent": {
+                  "$ref": "be665f7cde55412591d0e2196cb3d91e"
+                }
+              },
+              "end2": {
+                "_type": "UMLAssociationEnd",
+                "_id": "81119ca36b734ba09b231c6ab7a6a40e",
+                "reference": {
+                  "$ref": "106c0a93ffa549699c75c2857117ec22"
+                },
+                "_parent": {
+                  "$ref": "be665f7cde55412591d0e2196cb3d91e"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "02c6cd2dd3664b0589956414602140fb",
+          "name": "Theo dõi phản hồi về thương hiệu",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "a5628a55a67743b78280afc3be15a2ef",
+          "name": "Đánh giá tình hình cảnh báo",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "3c3665c62dfb4d4ebe3b504aa812fa6c",
+          "name": "Xác định phạm vi giám sát",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "bd95b05f9b174841986e53746d3150cc",
+          "name": "Lập phiếu xử lý cảnh báo",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "80eac89ba48a4eb2ab705dbbc71b86c5",
+          "name": "Điều phối xử lý sự việc",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "106c0a93ffa549699c75c2857117ec22",
+          "name": "Đề xuất phản hồi",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "5f6f37790cc84324a75f0858efc77606",
+          "name": "Phê duyệt phản hồi",
+          "_parent": {
+            "$ref": "0792eb6b7ad94851b45c7b644674fd00"
+          }
+        }
+      ]
+    }
+  ]
+}

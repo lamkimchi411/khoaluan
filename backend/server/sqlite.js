@@ -4,7 +4,7 @@ export function createSqliteDatabase() {
 mkdirSync("data", { recursive: true });
 const db = new DatabaseSync(process.env.DB_PATH || "data/brandpulse.db");
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
-CREATE TABLE IF NOT EXISTS brands(id INTEGER PRIMARY KEY,name TEXT NOT NULL,keywords TEXT NOT NULL,threshold REAL DEFAULT 40);
+CREATE TABLE IF NOT EXISTS brands(id INTEGER PRIMARY KEY,name TEXT NOT NULL,slug TEXT NOT NULL UNIQUE,keywords TEXT NOT NULL,threshold REAL DEFAULT 40);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY,video_id TEXT NOT NULL,brand_id INTEGER REFERENCES brands(id),caption TEXT,author TEXT,views INTEGER,likes INTEGER,comment_count INTEGER,video_url TEXT,sentiment TEXT,score REAL,created_at TEXT,source TEXT,UNIQUE(video_id,brand_id));
 CREATE TABLE IF NOT EXISTS comments(id TEXT,post_id INTEGER REFERENCES posts(id),text TEXT,author TEXT,sentiment TEXT,score REAL,created_at TEXT,PRIMARY KEY(id,post_id));
 CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY,brand_id INTEGER REFERENCES brands(id),reason TEXT,level TEXT,status TEXT DEFAULT 'open',created_at TEXT);
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS ticket_responses(
 );
 CREATE INDEX IF NOT EXISTS tickets_brand_status_idx ON tickets(brand_id,status,created_at DESC);`);
 if (!db.prepare('SELECT id FROM staff LIMIT 1').get()) {
-  for (const [name, role] of [['Linh CSKH','cskh'],['Minh CSKH','cskh'],['An PR Manager','pr'],['Quản trị viên','admin']])
+  for (const [name, role] of [['Linh CSKH','cskh'],['Minh CSKH','cskh'],['Quản trị viên','admin']])
     db.prepare('INSERT INTO staff(name,role) VALUES(?,?)').run(name,role);
 }
 
