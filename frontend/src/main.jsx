@@ -848,7 +848,7 @@ function App({ user, initialTab = 'home', onLogout }) {
                     </button>
                   </div>
                   <section className="card padded" aria-label="Lịch sử quét">
-                    <CrawlHistory key={brandId} brandId={brandId} revision={data.jobs} />
+                    <CrawlHistory key={brandId} brandId={brandId} revision={data.jobs} refresh={refresh} notify={setToast} />
                   </section>
                 </>
               )}
@@ -1454,7 +1454,10 @@ function CrawlHistory({brandId,revision,refresh,notify,readOnly=false}) {
         setSelection(null);
       }
       await refresh();
-    } catch(e){notify(e.message);}
+    } catch(e){
+      if(alive.current) setSelection(null);
+      notify(`Lỗi khi xoá lịch sử: ${e.message}`);
+    }
     finally{if(alive.current)setDeleting(false);}
   }
   return <div className="crawl-history">
