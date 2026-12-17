@@ -432,10 +432,13 @@ app.get("/api/dashboard", async (req, res) => {
   const days = [1, 7, 30].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
   const since = new Date(Date.now() - days * 86400000).toISOString();
   const source = req.query.source === 'demo' ? 'demo' : 'live';
+  const platform = ['facebook', 'tiktok'].includes(req.query.platform) ? req.query.platform : null;
+  const platformClause = source === 'demo' || !platform ? '' : " AND COALESCE(platform,'tiktok')=?";
   res.json({
     source,
-    posts: await all("SELECT * FROM posts WHERE brand_id=? AND created_at>=? AND source=? ORDER BY created_at DESC", id, since, source),
-    comments: await all("SELECT c.* FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.brand_id=? AND p.created_at>=? AND p.source=?", id, since, source),
+    platform,
+    posts: await all(`SELECT * FROM posts WHERE brand_id=? AND created_at>=? AND source=?${platformClause} ORDER BY created_at DESC`, id, since, source, ...(platform ? [platform] : [])),
+    comments: await all(`SELECT c.* FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.brand_id=? AND p.created_at>=? AND p.source=?${platformClause}`, id, since, source, ...(platform ? [platform] : [])),
     alerts: await all("SELECT * FROM alerts WHERE brand_id=? ORDER BY created_at DESC", id),
     jobs: await all("SELECT * FROM jobs WHERE brand_id=? ORDER BY id DESC LIMIT 8", id)
   });

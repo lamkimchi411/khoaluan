@@ -179,7 +179,7 @@ function App({ user, initialTab = 'home', onLogout }) {
     try {
       const [b, d, h] = await Promise.all([
         api("/brands"),
-        api(`/dashboard?brand=${brandId}&days=${days}&source=${source === 'facebook' ? 'live' : source}`),
+        api(`/dashboard?brand=${brandId}&days=${days}&source=${source === 'facebook' ? 'live' : source}${source === 'demo' ? '' : `&platform=${source === 'facebook' ? 'facebook' : 'tiktok'}`}`),
         api("/health"),
       ]);
       if(requestId!==refreshId.current)return;
