@@ -646,7 +646,7 @@ function App({ user, initialTab = 'home', onLogout }) {
                       [
                         Video,
                         "Tổng lượt xem",
-                        data.posts.some(p=>p.views!=null)?data.posts.reduce((n, p) => n + (p.views||0), 0):'—',
+                        data.posts.some(p=>p.views!=null)?data.posts.reduce((n, p) => n + (p.views||0), 0):0,
                         `Có chỉ số ở ${data.posts.filter(p=>p.views!=null).length}/${data.posts.length} bài`,
                         "blue",
                       ],
