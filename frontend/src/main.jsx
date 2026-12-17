@@ -309,7 +309,7 @@ function App({ user, initialTab = 'home', onLogout }) {
       block: "center",
     });
   };
-  if (user?.role === 'cskh' && tab !== 'home') return <EmployeeDashboard user={user} logo={<BrandLogo/>} api={api} onHome={() => navigate('home')}/>;
+  if (user?.role === 'cskh' && tab !== 'home') return <EmployeeDashboard OverviewCharts={OverviewCharts} JobReport={JobReport} user={user} logo={<BrandLogo/>} api={api} onHome={() => navigate('home')}/>;
   return (
     <div className="app-shell">
       {tab !== "home" && (
@@ -682,151 +682,7 @@ function App({ user, initialTab = 'home', onLogout }) {
                       </div>
                     ))}
                   </div>
-                  <div className="charts-grid">
-                    <section className="card trend-card">
-                      <div className="card-heading">
-                        <div>
-                          <h2>Xu hướng thảo luận</h2>
-                          <p>Nhịp đập thương hiệu theo thời gian</p>
-                        </div>
-                        <span className="subtle-tag">Theo ngày</span>
-                      </div>
-                      <div className="chart-legend">
-                        <span>
-                          <i className="legend-dot green" />
-                          Tổng nhắc đến
-                        </span>
-                        <span>
-                          <i className="legend-dot coral" />
-                          Tiêu cực
-                        </span>
-                      </div>
-                      <div className="chart-box">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart
-                            data={trend}
-                            margin={{
-                              top: 10,
-                              right: 16,
-                              left: -25,
-                              bottom: 0,
-                            }}
-                          >
-                            <defs>
-                              <linearGradient
-                                id="greenFill"
-                                x1="0"
-                                y1="0"
-                                x2="0"
-                                y2="1"
-                              >
-                                <stop
-                                  offset="0%"
-                                  stopColor="#167047"
-                                  stopOpacity={0.18}
-                                />
-                                <stop
-                                  offset="100%"
-                                  stopColor="#167047"
-                                  stopOpacity={0}
-                                />
-                              </linearGradient>
-                            </defs>
-                            <CartesianGrid
-                              strokeDasharray="3 5"
-                              vertical={false}
-                              stroke="#e9eeeb"
-                            />
-                            <XAxis
-                              dataKey="date"
-                              axisLine={false}
-                              tickLine={false}
-                              tick={{ fontSize: 11, fill: "#8b9892" }}
-                              dy={10}
-                            />
-                            <YAxis
-                              allowDecimals={false}
-                              axisLine={false}
-                              tickLine={false}
-                              tick={{ fontSize: 11, fill: "#8b9892" }}
-                            />
-                            <Tooltip
-                              contentStyle={{
-                                borderRadius: 12,
-                                border: "1px solid #e4eae6",
-                                fontSize: 12,
-                              }}
-                            />
-                            <Area
-                              name="Tổng nhắc đến"
-                              type="monotone"
-                              dataKey="total"
-                              stroke="#13683f"
-                              strokeWidth={2.5}
-                              fill="url(#greenFill)"
-                            />
-                            <Area
-                              name="Tiêu cực"
-                              type="monotone"
-                              dataKey="negative"
-                              stroke="#f06b19"
-                              strokeWidth={2}
-                              fill="transparent"
-                            />
-                          </AreaChart>
-                        </ResponsiveContainer>
-                      </div>
-                    </section>
-                    <section className="card sentiment-card">
-                      <div className="card-heading">
-                        <div>
-                          <h2>Sắc thái cảm xúc</h2>
-                          <p>Phân bố cảm xúc bài viết</p>
-                        </div>
-                        <span className="info-icon">i</span>
-                      </div>
-                      <div className="donut-wrap">
-                        <div
-                          className="donut"
-                          style={{
-                            background: data.posts.length
-                              ? `conic-gradient(#27876f 0 ${(counts.positive / data.posts.length) * 100}%, #edb9a2 ${(counts.positive / data.posts.length) * 100}% ${((counts.positive + counts.negative) / data.posts.length) * 100}%, #dbe3df 0 100%)`
-                              : "#dbe3df",
-                          }}
-                        >
-                          <div>
-                            <span>TỔNG NHẮC ĐẾN</span>
-                            <strong>{fmt(data.posts.length)}</strong>
-                            <small>cuộc trò chuyện</small>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="sentiment-list">
-                        {Object.entries(labels).map(([key, label]) => (
-                          <button
-                            key={key}
-                            onClick={() => {
-                              setTab("feed");
-                              setSentiment(key);
-                            }}
-                          >
-                            <span>
-                              <i className={"legend-dot " + key} />
-                              {label}
-                            </span>
-                            <b>
-                              {data.posts.length
-                                ? Math.round(
-                                    (counts[key] / data.posts.length) * 100,
-                                  )
-                                : 0}
-                              % <small>{counts[key]}</small>
-                            </b>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  </div>
+                  <OverviewCharts posts={data.posts} counts={counts} trend={trend} onSelect={key=>{setTab("feed");setSentiment(key);}} />
                   <div className="insight-strip">
                     <div className="insight-icon">
                       <Sparkles size={20} />
@@ -1417,6 +1273,153 @@ function jobMatchesSource(job, source) {
   return source === 'facebook' ? facebook : !facebook;
 }
 function JobReport({job}){let r;try{r=JSON.parse(job.report);}catch{}if(!r)return null;const facebook=r.mode==='facebook_page';return <div className="job-report"><p><b>{facebook?'Facebook Page':r.mode==='keywords'?'Tìm theo từ khóa':'URL tùy chọn'}{!facebook&&`: ${(r.search?.map(s=>s.keyword) || r.keywords)?.join(', ')}`}</b><br/>{r.discovered} bài phát hiện · {r.saved_posts} bài lưu · {r.saved_comments} bình luận tải · {r.posts_with_comments} bài có bình luận</p>{!facebook&&<p>Giới hạn: {r.limits?.posts} bài/lượt, {r.limits?.comments_per_post} bình luận/bài. “Hoàn tất lượt” không có nghĩa là đã lấy toàn bộ TikTok.</p>}<details><summary>Phạm vi dữ liệu từng bài</summary>{r.comment_coverage?.map(c=><p key={c.video_id}>#{c.video_id}: {c.collected}/{c.reported_total??'không rõ'} bình luận · {stopLabels[c.stop_reason]||c.stop_reason}</p>)}</details></div>}
+function OverviewCharts({posts,counts,trend,onSelect}) {
+  return (
+<div className="charts-grid">
+                    <section className="card trend-card">
+                      <div className="card-heading">
+                        <div>
+                          <h2>Xu hướng thảo luận</h2>
+                          <p>Nhịp đập thương hiệu theo thời gian</p>
+                        </div>
+                        <span className="subtle-tag">Theo ngày</span>
+                      </div>
+                      <div className="chart-legend">
+                        <span>
+                          <i className="legend-dot green" />
+                          Tổng nhắc đến
+                        </span>
+                        <span>
+                          <i className="legend-dot coral" />
+                          Tiêu cực
+                        </span>
+                      </div>
+                      <div className="chart-box">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart
+                            data={trend}
+                            margin={{
+                              top: 10,
+                              right: 16,
+                              left: -25,
+                              bottom: 0,
+                            }}
+                          >
+                            <defs>
+                              <linearGradient
+                                id="greenFill"
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                              >
+                                <stop
+                                  offset="0%"
+                                  stopColor="#167047"
+                                  stopOpacity={0.18}
+                                />
+                                <stop
+                                  offset="100%"
+                                  stopColor="#167047"
+                                  stopOpacity={0}
+                                />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid
+                              strokeDasharray="3 5"
+                              vertical={false}
+                              stroke="#e9eeeb"
+                            />
+                            <XAxis
+                              dataKey="date"
+                              axisLine={false}
+                              tickLine={false}
+                              tick={{ fontSize: 11, fill: "#8b9892" }}
+                              dy={10}
+                            />
+                            <YAxis
+                              allowDecimals={false}
+                              axisLine={false}
+                              tickLine={false}
+                              tick={{ fontSize: 11, fill: "#8b9892" }}
+                            />
+                            <Tooltip
+                              contentStyle={{
+                                borderRadius: 12,
+                                border: "1px solid #e4eae6",
+                                fontSize: 12,
+                              }}
+                            />
+                            <Area
+                              name="Tổng nhắc đến"
+                              type="monotone"
+                              dataKey="total"
+                              stroke="#13683f"
+                              strokeWidth={2.5}
+                              fill="url(#greenFill)"
+                            />
+                            <Area
+                              name="Tiêu cực"
+                              type="monotone"
+                              dataKey="negative"
+                              stroke="#f06b19"
+                              strokeWidth={2}
+                              fill="transparent"
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </section>
+                    <section className="card sentiment-card">
+                      <div className="card-heading">
+                        <div>
+                          <h2>Sắc thái cảm xúc</h2>
+                          <p>Phân bố cảm xúc bài viết</p>
+                        </div>
+                        <span className="info-icon">i</span>
+                      </div>
+                      <div className="donut-wrap">
+                        <div
+                          className="donut"
+                          style={{
+                            background: posts.length
+                              ? `conic-gradient(#27876f 0 ${(counts.positive / posts.length) * 100}%, #edb9a2 ${(counts.positive / posts.length) * 100}% ${((counts.positive + counts.negative) / posts.length) * 100}%, #dbe3df 0 100%)`
+                              : "#dbe3df",
+                          }}
+                        >
+                          <div>
+                            <span>TỔNG NHẮC ĐẾN</span>
+                            <strong>{fmt(posts.length)}</strong>
+                            <small>cuộc trò chuyện</small>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="sentiment-list">
+                        {Object.entries(labels).map(([key, label]) => (
+                          <button
+                            key={key}
+                            disabled={!onSelect} onClick={() => onSelect?.(key)}
+                          >
+                            <span>
+                              <i className={"legend-dot " + key} />
+                              {label}
+                            </span>
+                            <b>
+                              {posts.length
+                                ? Math.round(
+                                    (counts[key] / posts.length) * 100,
+                                  )
+                                : 0}
+                              % <small>{counts[key]}</small>
+                            </b>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  </div>
+  );
+}
+
 function CrawlHistory({brandId,revision,refresh,notify,readOnly=false}) {
   const [checked,setChecked]=useState([]);
   const selectable=job=>job.status!=='running';
