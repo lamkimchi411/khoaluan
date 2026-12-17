@@ -2,6 +2,6 @@ services:
   - type: web
     name: khoaluan
     runtime: docker
-    dockerfilePath: ./backend/Dockerfile
+    dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
