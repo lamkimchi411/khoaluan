@@ -32,9 +32,7 @@ export async function installEmployee(app, db) {
     if (!req.user.staff_id) return res.status(403).json({error:'Tài khoản chưa được admin liên kết với nhân sự.'});
     if (typeof content !== 'string' || !content.trim() || content.length > 5000 || !await db.prepare('SELECT id FROM brands WHERE id=?').get(Number(brand_id))) return res.status(400).json({error:'Thương hiệu hoặc nội dung ticket không hợp lệ.'});
     const created = new Date().toISOString();
-    const alert=await db.prepare('SELECT id FROM alerts WHERE id=? AND brand_id=?').get(Number(alert_id),Number(brand_id));
-    if(!alert) return res.status(400).json({error:'Vui lòng chọn cảnh báo thuộc thương hiệu này.'});
-    const result = await db.prepare("INSERT INTO tickets(brand_id,risk_score,severity,queue,status,assignee_id,created_at,due_at,resolution_note,alert_id) VALUES(?,0,'medium','cskh','open',?,?,?,?,?)").run(Number(brand_id),req.user.staff_id,created,new Date(Date.now()+86400000).toISOString(),content.trim(),alert.id);
+    const result = await db.prepare("INSERT INTO tickets(brand_id,risk_score,severity,queue,status,assignee_id,created_at,due_at,resolution_note,alert_id) VALUES(?,0,'medium','cskh','open',?,?,?,?,NULL)").run(Number(brand_id),req.user.staff_id,created,new Date(Date.now()+86400000).toISOString(),content.trim());
     res.status(201).json({id:result.lastInsertRowid});
   });
   // Employees can inspect configuration and submit scans, but cannot alter admin settings.
