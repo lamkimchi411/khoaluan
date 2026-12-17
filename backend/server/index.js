@@ -65,6 +65,24 @@ const brand = async idOrSlug => {
   const value = String(idOrSlug);
   return /^\d+$/.test(value) ? await db.prepare("SELECT * FROM brands WHERE id=?").get(Number(value)) : await db.prepare("SELECT * FROM brands WHERE slug=?").get(value);
 };
+await db.exec(`CREATE TABLE IF NOT EXISTS brand_scan_windows (
+  brand_id INTEGER REFERENCES brands(id) ON DELETE CASCADE,
+  platform VARCHAR(12) NOT NULL, days INTEGER NOT NULL,
+  PRIMARY KEY(brand_id,platform)
+)`);
+async function scanWindow(brandId,platform) {
+  const row = await db.prepare('SELECT days FROM brand_scan_windows WHERE brand_id=? AND platform=?').get(brandId,platform);
+  return row?.days ?? 7;
+}
+app.put('/api/admin/brands/:id/scan-window', async (req,res) => {
+  const {platform,days} = req.body;
+  if (!['facebook','tiktok'].includes(platform) || ![1,7,30].includes(days)) return res.sendStatus(400);
+  const b = await brand(req.params.id);
+  if (!b) return res.sendStatus(404);
+  await db.prepare(`INSERT INTO brand_scan_windows(brand_id,platform,days) VALUES(?,?,?)
+    ON CONFLICT(brand_id,platform) DO UPDATE SET days=excluded.days`).run(b.id,platform,days);
+  res.json({days});
+});
 const crawlData = await createCrawlData(db);
 const crawlerJobs = await createCrawlerJobs(db, { onJobCreated: crawlData.register, withDataLock: crawlData.exclusive });
 const facebookCollector = createFacebookCollector(db, { registerRun: crawlData.register });
@@ -82,7 +100,7 @@ app.delete('/api/jobs/history', async (req, res) => {
 app.get('/api/brands/:id/schedule', async (req, res) => {
   const b = await brand(req.params.id);
   if (!b) return res.sendStatus(404);
-  res.json(await crawlerJobs.get(b.id));
+  res.json({...await crawlerJobs.get(b.id), scan_days:await scanWindow(b.id,req.query.platform || "tiktok")});
 });
 app.put('/api/brands/:id/schedule', async (req, res) => {
   const b = await brand(req.params.id);
@@ -375,7 +393,7 @@ app.get("/api/health", async (req, res) => {
     database: db.kind
   });
 });
-app.get("/api/brands", async (req, res) => res.json(await all("SELECT * FROM brands")));
+app.get("/api/brands", async (req, res) => res.json(await all(`SELECT b.*, f.days AS facebook_days,t.days AS tiktok_days FROM brands b LEFT JOIN brand_scan_windows f ON f.brand_id=b.id AND f.platform='facebook' LEFT JOIN brand_scan_windows t ON t.brand_id=b.id AND t.platform='tiktok'`)));
 app.post("/api/brands", async (req, res) => {
   const {
     name,
@@ -545,7 +563,8 @@ app.post("/api/crawl", async (req, res) => {
 app.post('/api/facebook/crawl', async (req, res) => {
   const b = await brand(req.body.brand_id);
   if (!b) return res.status(400).json({ error: 'Thương hiệu không hợp lệ' });
-  try { res.status(202).json(await facebookCollector.collect(b)); }
+  const days = await scanWindow(b.id,'facebook');
+  try { res.status(202).json(await facebookCollector.collect(b, days)); }
   catch (error) { res.status(409).json({ error: error.message }); }
 });
 await db.prepare("UPDATE jobs SET status='failed',message='Tiến trình bị gián đoạn; vui lòng chạy lại' WHERE status='running'").run();

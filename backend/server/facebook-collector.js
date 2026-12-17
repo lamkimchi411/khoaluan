@@ -33,7 +33,7 @@ async function readFacebookPostViews(postId, version, accessToken, issues) {
 export function createFacebookCollector(db, { registerRun, env = process.env, now = () => Date.now() } = {}) {
   let active = false;
   return {
-    async collect(brand) {
+    async collect(brand, days) {
       if (active) throw Error('Đã có một tác vụ thu thập đang chạy');
       if (!brand.facebook_page_id || !pageIdPattern.test(brand.facebook_page_id)) throw Error('Hãy cấu hình Facebook Page ID hợp lệ cho thương hiệu.');
       if (!env.FACEBOOK_PAGE_ACCESS_TOKEN) throw Error('Máy chủ chưa có FACEBOOK_PAGE_ACCESS_TOKEN để đọc Facebook Page.');
@@ -46,6 +46,11 @@ export function createFacebookCollector(db, { registerRun, env = process.env, no
         const version = env.FACEBOOK_GRAPH_VERSION || 'v24.0';
         const fields = 'id,message,created_time,permalink_url,shares,reactions.summary(true),comments.limit(200).summary(true){id,message,from,created_time,like_count}';
         const url = new URL(`https://graph.facebook.com/${version}/${brand.facebook_page_id}/posts`);
+        if (days !== undefined) {
+          const until = Math.floor(Date.parse(started) / 1000);
+          url.searchParams.set('since', String(until - days * 86400));
+          url.searchParams.set('until', String(until));
+        }
         url.searchParams.set('fields', fields);
         url.searchParams.set('limit', String(Math.min(Number(env.FACEBOOK_MAX_POSTS) || 30, 30)));
         url.searchParams.set('access_token', env.FACEBOOK_PAGE_ACCESS_TOKEN);

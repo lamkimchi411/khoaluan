@@ -154,7 +154,7 @@ function App({ user, initialTab = 'home', onLogout }) {
   const [brands, setBrands] = useState([]),
     [brandId, setBrandId] = useState(1),
     [tab, setTab] = useState(initialTab),
-    [days, setDays] = useState(7),
+    [demoDays, setDemoDays] = useState(7),
     [source,setSource] = useState('live'),
     [videoLinks,setVideoLinks] = useState(''),
     [data, setData] = useState({
@@ -178,6 +178,18 @@ function App({ user, initialTab = 'home', onLogout }) {
   useEffect(() => { if(user) api('/staff').then(setStaff).catch(() => {}); }, [user]);
   useEffect(() => { localStorage.setItem('brandpulse_actor_id', actorId); }, [actorId]);
   const current = brands.find((x) => x.id === brandId);
+  const platform = source === 'facebook' ? 'facebook' : 'tiktok';
+  const days = source === 'demo' ? demoDays : current?.[platform+'_days'] ?? 7;
+  async function changeDays(value) {
+    if (source === 'demo') return setDemoDays(value);
+    setBusy(true);
+    try {
+      await api(`/admin/brands/${brandId}/scan-window`,{platform,days:value},'PUT');
+      refreshId.current++;
+      setBrands(list=>list.map(b=>b.id===brandId?{...b,[platform+'_days']:value}:b));
+    } catch(e){setToast(e.message);}
+    finally{setBusy(false);}
+  }
   useEffect(() => {
     if (current) setSource(current.facebook_page_id ? 'facebook' : 'live');
   }, [current?.id, current?.facebook_page_id]);
@@ -456,7 +468,8 @@ function App({ user, initialTab = 'home', onLogout }) {
               <select
                 aria-label="Khoảng thời gian"
                 value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
+                disabled={busy || !current}
+                onChange={(e) => changeDays(Number(e.target.value))}
               >
                 <option value={1}>24 giờ qua</option>
                 <option value={7}>7 ngày qua</option>
