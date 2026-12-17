@@ -552,6 +552,17 @@ app.post("/api/demo", async (req, res) => {
     ok: true
   });
 });
+app.use(express.static(fileURLToPath(new URL('../../frontend/dist/', import.meta.url))));
+// Backend-only deployments still expose a public description of the service.
+app.get('/', (req, res) => res.type('html').send(`<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nhịp đập thương hiệu | Dịch vụ giám sát thương hiệu</title>
+<meta name="description" content="Dịch vụ BrandPulse thu thập phản hồi công khai, phân tích cảm xúc tiếng Việt và điều phối xử lý cảnh báo thương hiệu.">
+</head><body><main><h1>Nhịp đập thương hiệu</h1>
+<p>BrandPulse hỗ trợ doanh nghiệp theo dõi phản hồi công khai trên TikTok và Facebook, phát hiện cảnh báo và phân công xử lý phản hồi.</p>
+<a href="/api/health">Kiểm tra trạng thái dịch vụ BrandPulse</a>
+</main></body></html>`));
 app.use((err, req, res, next) => res.status(500).json({
   error: "Không xử lý được yêu cầu"
 }));
