@@ -1,3 +1,10 @@
+FROM node:24-bookworm-slim AS frontend-build
+WORKDIR /frontend
+COPY frontend/package.json ./package.json
+RUN npm install
+COPY frontend ./
+RUN npm run build
+
 FROM node:24-bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y python3 python3-venv libatomic1 && rm -rf /var/lib/apt/lists/*
@@ -9,5 +16,6 @@ ENV PATH="/opt/venv/bin:$PATH"
 COPY server ./server
 COPY python ./python
 COPY sql ./sql
+COPY --from=frontend-build /frontend/dist ./frontend/dist
 EXPOSE 3001
 CMD ["sh", "-c", "/opt/venv/bin/python python/service.py & exec node server/index.js"]
