@@ -1448,7 +1448,11 @@ function CrawlHistory({brandId,revision,refresh,notify,readOnly=false}) {
         throw new Error('Máy chủ chưa xác nhận xoá đủ lịch sử đã chọn.');
       }
       notify(`Đã xoá thành công lịch sử ${deletedIds.length} tác vụ.`);
-      if(alive.current){setChecked(current=>current.filter(id=>!ids.includes(id)));setSelection(null);}
+      if(alive.current){
+        setChecked(current=>current.filter(id=>!ids.includes(id)));
+        dialog.current?.close();
+        setSelection(null);
+      }
       await refresh();
     } catch(e){notify(e.message);}
     finally{if(alive.current)setDeleting(false);}
