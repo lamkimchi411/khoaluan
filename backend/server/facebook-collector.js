@@ -4,7 +4,7 @@ export function validateFacebookPageId(value) {
   return value === '' || (typeof value === 'string' && pageIdPattern.test(value));
 }
 
-async function readFacebookPostViews(postId, version, accessToken) {
+async function readFacebookPostViews(postId, version, accessToken, issues) {
   try {
     const url = new URL(`https://graph.facebook.com/${version}/${postId}/insights`);
     url.searchParams.set('metric', 'post_media_view');
@@ -12,11 +12,20 @@ async function readFacebookPostViews(postId, version, accessToken) {
     url.searchParams.set('access_token', accessToken);
     const response = await fetch(url);
     const payload = await response.json();
-    if (!response.ok) return null;
+    if (!response.ok || payload.error) {
+      const code = Number(payload.error?.code);
+      issues.add([10, 200].includes(code) ? 'Kiểm tra quyền read_insights của mã Trang.' :
+        code === 190 ? 'Mã truy cập Trang không hợp lệ.' : `Yêu cầu Insights bị từ chối (mã ${code || response.status}).`);
+      return null;
+    }
     const metric = (payload.data || []).find(item => item.name === 'post_media_view');
-    const value = metric?.values?.[0]?.value;
-    return typeof value === 'number' ? value : null;
+    const raw = metric?.values?.[0]?.value ?? metric?.total_value?.value;
+    const count = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw;
+    if (Number.isSafeInteger(count) && count >= 0) return count;
+    issues.add('Meta chưa trả số lượt xem cho bài viết.');
+    return null;
   } catch {
+    issues.add('Không đọc được phản hồi Facebook Insights.');
     return null;
   }
 }
@@ -43,9 +52,10 @@ export function createFacebookCollector(db, { registerRun, env = process.env, no
         const response = await fetch(url);
         const payload = await response.json();
         if (!response.ok) throw Error(payload?.error?.message || 'Meta Graph API không thể đọc Facebook Page.');
+        const issues = new Set();
         const posts = await Promise.all((payload.data || []).map(async post => ({
           video_id: `facebook:${post.id}`, platform: 'facebook', caption: post.message || '', author: brand.name,
-          author_nickname: brand.name, views: await readFacebookPostViews(post.id, version, env.FACEBOOK_PAGE_ACCESS_TOKEN), likes: post.reactions?.summary?.total_count ?? null,
+          author_nickname: brand.name, views: await readFacebookPostViews(post.id, version, env.FACEBOOK_PAGE_ACCESS_TOKEN, issues), likes: post.reactions?.summary?.total_count ?? null,
           shares: post.shares?.count ?? null, saves: null, comment_count: post.comments?.summary?.total_count ?? post.comments?.data?.length ?? 0,
           video_url: post.permalink_url || `https://www.facebook.com/${post.id}`, published_at: post.created_time || null,
           collection_method: 'meta_graph_api', comments: (post.comments?.data || []).map(comment => ({
@@ -57,7 +67,8 @@ export function createFacebookCollector(db, { registerRun, env = process.env, no
         const ingest = await fetch(`${apiBase}/api/ingest`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(env.INGEST_TOKEN ? { Authorization: `Bearer ${env.INGEST_TOKEN}` } : {}) }, body: JSON.stringify({ brand_id: brand.id, job_id: jobId, posts }) });
         const result = await ingest.json();
         if (!ingest.ok) throw Error(result.error || 'Không thể lưu dữ liệu Facebook.');
-        await db.prepare('UPDATE jobs SET status=?,message=?,report=?,finished_at=? WHERE id=?').run('completed', `Đã lưu ${result.saved} bài từ Facebook Page`, JSON.stringify({ mode: 'facebook_page', discovered: posts.length, saved_posts: result.saved, saved_comments: posts.reduce((sum, post) => sum + post.comments.length, 0), posts_with_comments: posts.filter(post => post.comments.length).length }), new Date(now()).toISOString(), jobId);
+        const message = [`Đã lưu ${result.saved} bài từ Facebook Page.`, ...issues].join(' ');
+        await db.prepare('UPDATE jobs SET status=?,message=?,report=?,finished_at=? WHERE id=?').run('completed', message, JSON.stringify({ mode: 'facebook_page', discovered: posts.length, saved_posts: result.saved, saved_comments: posts.reduce((sum, post) => sum + post.comments.length, 0), posts_with_comments: posts.filter(post => post.comments.length).length }), new Date(now()).toISOString(), jobId);
         return { id: jobId, saved: result.saved };
       } catch (error) {
         await db.prepare('UPDATE jobs SET status=?,message=?,finished_at=? WHERE id=?').run('failed', error.message, new Date(now()).toISOString(), jobId);
