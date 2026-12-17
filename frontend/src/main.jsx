@@ -664,7 +664,7 @@ function App({ user, initialTab = 'home', onLogout }) {
                         "Theo dõi để phản hồi kịp thời",
                         "orange",
                       ],
-                    ].map(([Icon, label, value, sub, color]) => (
+                    ].filter(([, label]) => source !== 'facebook' || label !== 'Tổng lượt xem').map(([Icon, label, value, sub, color]) => (
                       <div className="metric-card" key={label}>
                         <div className="metric-top">
                           <span>{label}</span>

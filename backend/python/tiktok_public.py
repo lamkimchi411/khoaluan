@@ -43,7 +43,10 @@ def normalize_video(video):
     author = video.get('author', {}).get('uniqueId', '')
     if not re.fullmatch(r'\d{5,30}', vid) or not re.fullmatch(r'[A-Za-z0-9_.]+', author):
         raise PublicDataError('TikTok không trả ID hoặc tác giả của video.')
-    stats = video.get('statsV2') or video.get('stats') or {}
+    # TikTok may return a partial statsV2 object alongside the legacy stats
+    # object. Merge them so a missing field in statsV2 does not erase a value
+    # that is still available in stats.
+    stats = {**(video.get('stats') or {}), **(video.get('statsV2') or {})}
     def metric(key):
         value = stats.get(key)
         return int(value) if str(value).isdigit() else None
