@@ -848,7 +848,7 @@ function App({ user, initialTab = 'home', onLogout }) {
                     </button>
                   </div>
                   <section className="card padded" aria-label="Lịch sử quét">
-                    <CrawlHistory key={brandId} brandId={brandId} revision={data.jobs} readOnly />
+                    <CrawlHistory key={brandId} brandId={brandId} revision={data.jobs} />
                   </section>
                 </>
               )}
